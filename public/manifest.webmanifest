@@ -3,6 +3,7 @@
   "short_name": "Mandato",
   "description": "Vos démarches administratives sans vous déplacer : état civil, dépôts, retraits, légalisations et accompagnement accessible.",
   "lang": "fr",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -14,12 +15,19 @@
       "src": "/images/logo-mark.png",
       "sizes": "256x256",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/images/logo-mark.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/images/logo-mandato.jpg",
       "sizes": "1024x1024",
-      "type": "image/jpeg"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ],
   "shortcuts": [

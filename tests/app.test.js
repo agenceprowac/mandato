@@ -507,3 +507,19 @@ test('PostgreSQL preparePgRunSql : pas de RETURNING id sur site_settings et sess
   assert.match(agentView.text_, /Collectes \/ terrain \(\d+\)/);
   assert.match(agentView.text_, /Terminées \(\d+\)/);
 });
+
+test('PWA : bannière d\u2019installation mobile, réinitialisation locale et Clear-Site-Data à la déconnexion', async () => {
+  const guest = client();
+  const home = await guest.req('/');
+  assert.match(home.text_, /data-install-banner/);
+  assert.match(home.text_, /data-install-trigger/);
+
+  const profil = await guest.req('/profil');
+  assert.match(profil.text_, /data-reset-pwa/);
+
+  const c = client();
+  await c.login('awa.diallo@exemple.com');
+  const logout = await c.postForm('/deconnexion', {}, '/profil');
+  assert.strictEqual(logout.status, 303);
+  assert.strictEqual(logout.headers.get('clear-site-data'), '"cache"');
+});

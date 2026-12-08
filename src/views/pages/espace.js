@@ -396,6 +396,16 @@ function profil({ user, csrfToken, settings, unreadCount = 0 }) {
             <li><a href="/suivi">Suivre un dossier par code unique</a></li>
           </ul>
         </section>
+
+        <section class="card" aria-labelledby="pwa-card-title" data-pwa-card>
+          <h2 id="pwa-card-title" class="h3">${c.icon('download')} Application mobile & fichiers locaux</h2>
+          <p class="small">Installez Mandato sur votre téléphone ou supprimez à tout moment tous les fichiers hors-ligne et données stockées sur cet appareil.</p>
+          <div class="actions">
+            <button type="button" class="btn btn--primary btn--sm" data-install-trigger hidden>${c.icon('download', { size: 18 })} Installer l\u2019application</button>
+            <button type="button" class="btn btn--danger-outline btn--sm" data-reset-pwa>${c.icon('trash', { size: 18 })} Supprimer fichiers & réinitialiser l\u2019app</button>
+          </div>
+          <p class="small muted" role="status" aria-live="polite" data-pwa-reset-status></p>
+        </section>
       </div>
     </div>
   </div>`;

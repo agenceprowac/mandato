@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'mandato-static-v7';
+const CACHE_NAME = 'mandato-static-v8';
 const STATIC_ASSETS = [
   '/css/app.css',
   '/js/prefs.js',
@@ -70,6 +70,16 @@ self.addEventListener('fetch', (event) => {
       }),
     );
   }
+});
+
+// Nettoyage complet des fichiers mis en cache à la demande
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'CLEAR_APP_DATA') return;
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => {
+      if (event.ports && event.ports[0]) event.ports[0].postMessage({ ok: true });
+    }),
+  );
 });
 
 // Ouverture du dossier ciblé lorsqu'on touche une notification mobile

@@ -68,6 +68,7 @@ router.post('/inscription', rateLimit({ key: 'register', max: 5, windowMs: 60 * 
 
 router.post('/deconnexion', async (req, res) => {
   await endSession(req, res);
+  res.setHeader('Clear-Site-Data', '"cache"');
   req.flash('info', 'Vous êtes déconnecté. À bientôt !');
   res.redirect(303, '/');
 });

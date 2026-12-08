@@ -10,8 +10,21 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
+  /* Capture immédiate de l'événement d'installation PWA sur mobile */
+  var deferredInstallPrompt = null;
+  var syncInstallUi = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (syncInstallUi) syncInstallUi();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    if (syncInstallUi) syncInstallUi(true);
+  });
+
   /* ------------------------------------------------------------------
-   * 1. PWA & état réseau
+   * 1. PWA, état réseau, bannière d'installation & suppression locale
    * ------------------------------------------------------------------ */
   function initNetworkAndPwa() {
     if ('serviceWorker' in navigator) {
@@ -19,24 +32,134 @@
     }
     var banner = $('[data-network-banner]');
     var text = $('[data-network-text]');
-    if (!banner || !text) return;
-    var timer = null;
-    function show(msg, tone) {
-      banner.className = 'network-banner' + (tone ? ' network-banner--' + tone : '');
-      text.textContent = msg;
-      banner.hidden = false;
+    if (banner && text) {
+      var timer = null;
+      function show(msg, tone) {
+        banner.className = 'network-banner' + (tone ? ' network-banner--' + tone : '');
+        text.textContent = msg;
+        banner.hidden = false;
+      }
+      window.addEventListener('offline', function () {
+        if (timer) clearTimeout(timer);
+        show('Connexion coupée : vos saisies de formulaire restent enregistrées localement.', 'offline');
+      });
+      window.addEventListener('online', function () {
+        show('Connexion rétablie : synchronisation prête.', 'online');
+        timer = setTimeout(function () { banner.hidden = true; }, 4000);
+      });
+      if (!navigator.onLine) {
+        show('Hors ligne : vos saisies restent enregistrées localement.', 'offline');
+      }
     }
-    window.addEventListener('offline', function () {
-      if (timer) clearTimeout(timer);
-      show('Connexion coupée : vos saisies de formulaire restent enregistrées localement.', 'offline');
-    });
-    window.addEventListener('online', function () {
-      show('Connexion rétablie : synchronisation prête.', 'online');
-      timer = setTimeout(function () { banner.hidden = true; }, 4000);
-    });
-    if (!navigator.onLine) {
-      show('Hors ligne : vos saisies restent enregistrées localement.', 'offline');
+
+    // Notification d'installation affichée à chaque ouverture sur mobile (hors mode déjà installé)
+    var installBanner = $('[data-install-banner]');
+    var installHint = $('[data-install-hint]');
+    var dismissBtn = $('[data-install-dismiss]');
+    var dismissedInPage = false;
+
+    function isStandalone() {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        || window.navigator.standalone === true;
     }
+    function isIos() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    }
+    function isMobileBrowser() {
+      return isIos() || /Android|Mobile|Silk/i.test(navigator.userAgent || '')
+        || (window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
+    }
+
+    syncInstallUi = function (installedNow) {
+      var standalone = installedNow || isStandalone();
+      $$('[data-install-trigger]').forEach(function (btn) {
+        btn.hidden = standalone || !deferredInstallPrompt;
+      });
+      if (!installBanner) return;
+      if (standalone || dismissedInPage) {
+        installBanner.hidden = true;
+        return;
+      }
+      if (deferredInstallPrompt || isMobileBrowser()) {
+        if (installHint) {
+          if (deferredInstallPrompt) {
+            installHint.textContent = 'Touchez « Installer » pour ajouter Mandato sur votre écran d\u2019accueil.';
+          } else if (isIos()) {
+            installHint.textContent = 'Sur iPhone/iPad : touchez Partager (↑) puis « Sur l\u2019écran d\u2019accueil ».';
+          } else {
+            installHint.textContent = 'Ouvrez le menu ⋮ de votre navigateur puis choisissez « Installer l\u2019application ».';
+          }
+        }
+        installBanner.hidden = false;
+      }
+    };
+
+    $$('[data-install-trigger]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(function (choice) {
+          if (choice && choice.outcome === 'accepted') {
+            deferredInstallPrompt = null;
+            syncInstallUi(true);
+          }
+        }).catch(function () { /* ignoré */ });
+      });
+    });
+
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () {
+        dismissedInPage = true;
+        if (installBanner) installBanner.hidden = true;
+      });
+    }
+    syncInstallUi(false);
+
+    // Suppression manuelle complète de l'application hors-ligne et des fichiers mis en cache
+    $$('[data-reset-pwa]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var status = $('[data-pwa-reset-status]');
+        btn.disabled = true;
+        var tasks = [];
+        try {
+          Object.keys(localStorage).forEach(function (k) {
+            if (k.indexOf('mandato') === 0) localStorage.removeItem(k);
+          });
+          Object.keys(sessionStorage).forEach(function (k) {
+            if (k.indexOf('mandato') === 0) sessionStorage.removeItem(k);
+          });
+        } catch (e) { /* ignoré */ }
+        if ('serviceWorker' in navigator) {
+          tasks.push(
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (reg) {
+                var clearMsg = new Promise(function (resolve) {
+                  if (!reg.active) { resolve(); return; }
+                  var ch = new MessageChannel();
+                  var t = setTimeout(resolve, 600);
+                  ch.port1.onmessage = function () { clearTimeout(t); resolve(); };
+                  try { reg.active.postMessage({ type: 'CLEAR_APP_DATA' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(); }
+                });
+                return clearMsg.then(function () { return reg.unregister(); });
+              }));
+            }).catch(function () { /* ignoré */ }),
+          );
+        }
+        if ('caches' in window) {
+          tasks.push(
+            caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            }).catch(function () { /* ignoré */ }),
+          );
+        }
+        Promise.all(tasks).finally(function () {
+          btn.disabled = false;
+          if (status) {
+            status.textContent = 'Fichiers hors-ligne, cache et données locales supprimés. Si l\u2019icône est encore sur l\u2019écran d\u2019accueil, maintenez-la appuyée pour la désinstaller.';
+          }
+        });
+      });
+    });
   }
 
   /* ------------------------------------------------------------------

@@ -129,6 +129,19 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
       <span data-network-text></span>
     </div>
   </div>
+  <aside class="install-banner" data-install-banner role="region" aria-label="Installer l\u2019application mobile" hidden>
+    <div class="container install-banner__inner">
+      <img class="install-banner__icon" src="/images/logo-mark.png" alt="" width="40" height="40">
+      <div class="install-banner__text">
+        <p class="install-banner__title">Installer Mandato sur votre téléphone</p>
+        <p class="install-banner__hint" data-install-hint>Ajoutez l\u2019application pour accéder plus vite à vos dossiers.</p>
+      </div>
+      <div class="install-banner__actions">
+        <button type="button" class="btn btn--primary btn--sm" data-install-trigger hidden>Installer</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-install-dismiss>Plus tard</button>
+      </div>
+    </div>
+  </aside>
   <div class="notif-toast-region" data-notif-toast-region role="status" aria-live="polite" aria-atomic="true"></div>
 
   <main id="contenu" tabindex="-1" class="${wide ? 'main main--wide' : 'main'}">

@@ -199,3 +199,12 @@ CREATE TABLE IF NOT EXISTS notifications (
   read_at     TEXT,
   created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- ---------------------------------------------------------------------
+-- Paramètres généraux du site (assistance, horaires, détails tarifaires)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS site_settings (
+  key         TEXT    PRIMARY KEY,
+  value       TEXT    NOT NULL,
+  updated_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);

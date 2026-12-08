@@ -84,7 +84,7 @@ const USERS = [
 
 /** Vide toutes les tables et le coffre-fort local si utilisé. */
 async function reset() {
-  await resetTables(['notifications', 'invoices', 'request_timeline', 'mandates', 'documents', 'requests', 'services', 'sessions', 'users']);
+  await resetTables(['site_settings', 'notifications', 'invoices', 'request_timeline', 'mandates', 'documents', 'requests', 'services', 'sessions', 'users']);
   if (!config.useSupabaseStorage) {
     for (const f of fs.readdirSync(config.storageDir)) {
       if (f.endsWith('.bin')) fs.unlinkSync(path.join(config.storageDir, f));

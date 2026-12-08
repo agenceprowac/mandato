@@ -5,10 +5,11 @@
 'use strict';
 
 const express = require('express');
-const { all, run } = require('../db/database');
+const { all, one, run } = require('../db/database');
 const { page } = require('./public');
 const views = require('../views/pages/admin');
 const requests = require('../services/requests');
+const settings = require('../services/settings');
 const domain = require('../lib/domain');
 const { str, amount } = require('../lib/validation');
 const { requireRole } = require('../middleware/security');
@@ -168,6 +169,68 @@ router.post('/admin/utilisateurs/:id', adminOnly, async (req, res) => {
     req.flash('success', 'Utilisateur mis à jour.');
   }
   res.redirect(303, '/admin/utilisateurs');
+});
+
+/* ---------------- Services souhaités, frais & pièces requises (admin) ---------------- */
+router.get('/admin/services', adminOnly, async (req, res) => {
+  const list = await settings.listAllServices();
+  page(req, res, 'Gestion des services & tarifs', views.services({ user: req.user, list, csrfToken: req.csrfToken }), { wide: true });
+});
+
+router.post('/admin/services', adminOnly, async (req, res) => {
+  const { data, errors } = settings.validateServiceForm(req.body);
+  if (Object.keys(errors).length) {
+    const list = await settings.listAllServices();
+    res.status(422);
+    return page(req, res, 'Erreur — Gestion des services & tarifs', views.services({
+      user: req.user, list, csrfToken: req.csrfToken, createValues: data, createErrors: errors, openCreate: true,
+    }), { wide: true });
+  }
+  await settings.createService(data);
+  req.flash('success', `Service « ${data.name} » ajouté au catalogue.`);
+  return res.redirect(303, '/admin/services');
+});
+
+router.post('/admin/services/:id', adminOnly, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  const existing = id ? await one('SELECT id FROM services WHERE id = ?', id) : null;
+  if (!existing) {
+    req.flash('error', 'Service introuvable.');
+    return res.redirect(303, '/admin/services');
+  }
+  const { data, errors } = settings.validateServiceForm(req.body);
+  if (Object.keys(errors).length) {
+    const list = await settings.listAllServices();
+    res.status(422);
+    return page(req, res, 'Erreur — Gestion des services & tarifs', views.services({
+      user: req.user, list, csrfToken: req.csrfToken, editId: id, editValues: data, editErrors: errors,
+    }), { wide: true });
+  }
+  await settings.updateService(id, data);
+  req.flash('success', `Service « ${data.name} » mis à jour (frais et pièces requises).`);
+  return res.redirect(303, '/admin/services');
+});
+
+/* ---------------- Paramètres d'assistance, horaires & frais (admin) ---------------- */
+router.get('/admin/parametres', adminOnly, async (req, res) => {
+  const values = await settings.getSiteSettings();
+  page(req, res, 'Paramètres & assistance', views.settingsPage({
+    user: req.user, values, errors: {}, csrfToken: req.csrfToken,
+  }), { wide: true });
+});
+
+router.post('/admin/parametres', adminOnly, async (req, res) => {
+  const { data, errors } = settings.validateSiteSettings(req.body);
+  if (Object.keys(errors).length) {
+    res.status(422);
+    return page(req, res, 'Erreur — Paramètres & assistance', views.settingsPage({
+      user: req.user, values: data, errors, csrfToken: req.csrfToken,
+    }), { wide: true });
+  }
+  await settings.saveSiteSettings(data);
+  res.locals.settings = data;
+  req.flash('success', 'Coordonnées d\u2019assistance, heures d\u2019ouverture et détails des frais mis à jour.');
+  return res.redirect(303, '/admin/parametres');
 });
 
 module.exports = { router };

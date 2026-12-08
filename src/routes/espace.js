@@ -145,7 +145,7 @@ router.post('/mon-espace/dossiers/:ref/devis/accepter', clientOnly, loadOwnReque
 /* Onglet 4 — Profil & Aide                                            */
 /* ------------------------------------------------------------------ */
 router.get('/profil', (req, res) => {
-  page(req, res, 'Profil & aide', views.profil({ user: req.user, csrfToken: req.csrfToken }));
+  page(req, res, 'Profil & aide', views.profil({ user: req.user, csrfToken: req.csrfToken, settings: res.locals.settings }));
 });
 
 router.post('/profil/preferences', requireAuth, async (req, res) => {

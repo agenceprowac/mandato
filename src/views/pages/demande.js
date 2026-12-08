@@ -11,6 +11,7 @@ const c = require('../components');
 const domain = require('../../lib/domain');
 const format = require('../../lib/format');
 const config = require('../../config');
+const { DEFAULT_SETTINGS } = require('../../services/settings');
 const { isoDayOffset } = require('../../lib/validation');
 
 const STEP_FIELDS = {
@@ -65,6 +66,7 @@ function serviceSelect(services, value, error) {
           data-fee="${format.fcfa(s.fee_amount)}" data-express="${format.fcfa(s.express_fee_amount)}"
           data-travel="${s.travel_fee_amount ? format.fcfa(s.travel_fee_amount) : ''}"
           data-admin-fees="${s.admin_fees_amount ? format.fcfa(s.admin_fees_amount) : 'Aucun'}"
+          data-admin-fees-note="${s.admin_fees_note || ''}"
           data-delay="${s.delay_standard}" data-delay-express="${s.delay_express || ''}"
           data-docs="${s.requiredDocuments.join('|')}">${s.name}</option>`)}
       </optgroup>`)}
@@ -73,7 +75,8 @@ function serviceSelect(services, value, error) {
   </div>`;
 }
 
-function demandeForm({ services, values = {}, errors = {}, user, csrfToken, uploadNotice }) {
+function demandeForm({ services, values = {}, errors = {}, user, csrfToken, uploadNotice, settings }) {
+  const site = settings || DEFAULT_SETTINGS;
   const v = values;
   const hasErrors = Object.keys(errors).length > 0;
   const initialStep = hasErrors ? firstErrorStep(errors) : 1;
@@ -83,7 +86,7 @@ function demandeForm({ services, values = {}, errors = {}, user, csrfToken, uplo
   return html`
   <div class="page-header page-header--compact"><div class="container">
     <h1>Nouvelle démarche</h1>
-    <p class="lead">4 étapes simples. Besoin d\u2019aide ? <a href="tel:${config.contact.phone.replace(/\s/g, '')}">Appelez le ${config.contact.phone}</a>.</p>
+    <p class="lead">4 étapes simples. Besoin d\u2019aide ? <a href="tel:${site.contact_phone.replace(/\s/g, '')}">Appelez le ${site.contact_phone}</a>.</p>
   </div></div>
 
   <div class="container section wizard-layout">

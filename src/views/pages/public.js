@@ -8,11 +8,13 @@ const c = require('../components');
 const domain = require('../../lib/domain');
 const format = require('../../lib/format');
 const config = require('../../config');
+const { DEFAULT_SETTINGS } = require('../../services/settings');
 
 /* ================================================================== */
 /* Accueil                                                             */
 /* ================================================================== */
-function home({ services, activeRequests = [], user }) {
+function home({ services, activeRequests = [], user, settings }) {
+  const site = settings || DEFAULT_SETTINGS;
   const steps = [
     { icon: 'doc', title: 'Vous décrivez votre besoin', text: 'En 4 étapes simples, en ligne ou par téléphone. Aucun CAPTCHA, aucun jargon.' },
     { icon: 'pen', title: 'Vous signez le mandat', text: 'Un mandat de représentation pré-rempli nous autorise légalement à agir pour vous.' },
@@ -33,7 +35,7 @@ function home({ services, activeRequests = [], user }) {
         <ul class="hero__reassurance list-plain">
           <li>${c.icon('check', { size: 20 })} Réponse sous 24 h ouvrées</li>
           <li>${c.icon('home', { size: 20 })} Collecte à domicile possible</li>
-          <li>${c.icon('phone', { size: 20 })} Assistance vocale : ${config.contact.phone}</li>
+          <li>${c.icon('phone', { size: 20 })} Assistance vocale : ${site.contact_phone}</li>
         </ul>
       </div>
       <div class="hero__card" aria-hidden="true">
@@ -133,7 +135,8 @@ function home({ services, activeRequests = [], user }) {
 /* ================================================================== */
 /* Services & tarifs                                                   */
 /* ================================================================== */
-function services({ services: list, category, q = '' }) {
+function services({ services: list, category, q = '', settings }) {
+  const site = settings || DEFAULT_SETTINGS;
   const cats = Object.entries(domain.CATEGORIES);
   const query = q.toLowerCase();
   const matches = (s) => (!category || s.category === category)
@@ -181,7 +184,7 @@ function services({ services: list, category, q = '' }) {
     <p class="empty" data-filter-empty${filtered.length ? raw(' hidden') : ''}>Aucun service ne correspond à votre recherche.</p>
     <aside class="callout" aria-labelledby="fees-title">
       <h2 id="fees-title">${c.icon('info')} Honoraires ou frais administratifs : quelle différence ?</h2>
-      <p><strong>Honoraires</strong> : rémunération de Mandato pour la prise en charge complète de votre démarche (constitution, attente au guichet, suivi). <strong>Frais administratifs (débours)</strong> : timbres fiscaux, droits officiels et éventuels frais de déplacement lors d\u2019une collecte à domicile, refacturés à l\u2019identique, justificatif à l\u2019appui.</p>
+      <p>${site.fees_details}</p>
     </aside>
   </div>`;
 }
@@ -200,7 +203,8 @@ const FAQ = [
   ['Que se passe-t-il si une pièce manque ?', 'Votre dossier passe au statut « Pièces manquantes ». Vous êtes prévenu avec le détail des pièces à fournir et vous pouvez les déposer directement dans votre coffre-fort numérique, ou demander une nouvelle collecte.'],
 ];
 
-function fonctionnement() {
+function fonctionnement({ settings } = {}) {
+  const site = settings || DEFAULT_SETTINGS;
   return html`
   <div class="page-header"><div class="container">
     <h1>Fonctionnement & sécurité</h1>
@@ -240,7 +244,7 @@ function fonctionnement() {
           <li><strong>Destruction</strong> : purge sécurisée des copies de pièces d\u2019identité après clôture du dossier.</li>
           <li><strong>Aucun traceur publicitaire</strong>, aucune revente de données, aucun CAPTCHA tiers.</li>
         </ul>
-        <p>Vous disposez d\u2019un droit d\u2019accès, de rectification et d\u2019effacement : écrivez à <a href="mailto:${config.contact.email}">${config.contact.email}</a>. Consultez notre <a href="/confidentialite">politique de confidentialité</a>.</p>
+        <p>Vous disposez d\u2019un droit d\u2019accès, de rectification et d\u2019effacement : écrivez à <a href="mailto:${site.contact_email}">${site.contact_email}</a>. Consultez notre <a href="/confidentialite">politique de confidentialité</a>.</p>
       </section>
 
       <section aria-labelledby="suivi">
@@ -300,7 +304,8 @@ function suivi({ values = {}, error, result }) {
 /* ================================================================== */
 /* Pages d'information                                                 */
 /* ================================================================== */
-function accessibilite() {
+function accessibilite({ settings } = {}) {
+  const site = settings || DEFAULT_SETTINGS;
   return html`
   <div class="page-header"><div class="container"><h1>Déclaration d\u2019accessibilité</h1></div></div>
   <div class="container section prose narrow">
@@ -316,11 +321,12 @@ function accessibilite() {
       <li>Fonctionnement sans JavaScript (amélioration progressive).</li>
     </ul>
     <h2>Vous rencontrez une difficulté ?</h2>
-    <p>Appelez-nous au <a href="tel:${config.contact.phone.replace(/\s/g, '')}">${config.contact.phone}</a> : un conseiller peut saisir votre demande à votre place.</p>
+    <p>Appelez-nous au <a href="tel:${site.contact_phone.replace(/\s/g, '')}">${site.contact_phone}</a> : un conseiller peut saisir votre demande à votre place.</p>
   </div>`;
 }
 
-function confidentialite() {
+function confidentialite({ settings } = {}) {
+  const site = settings || DEFAULT_SETTINGS;
   return html`
   <div class="page-header"><div class="container"><h1>Politique de confidentialité</h1><p class="lead">Version ${config.consentVersion}</p></div></div>
   <div class="container section prose narrow">
@@ -337,11 +343,12 @@ function confidentialite() {
     <h2>Sécurité</h2>
     <p>Chiffrement AES-256-GCM des pièces, HTTPS, mots de passe hachés (scrypt), sessions sécurisées, journalisation des actions de l\u2019équipe.</p>
     <h2>Vos droits</h2>
-    <p>Accès, rectification, effacement, opposition et portabilité : <a href="mailto:${config.contact.email}">${config.contact.email}</a>.</p>
+    <p>Accès, rectification, effacement, opposition et portabilité : <a href="mailto:${site.contact_email}">${site.contact_email}</a>.</p>
   </div>`;
 }
 
-function offline() {
+function offline({ settings } = {}) {
+  const site = settings || DEFAULT_SETTINGS;
   return html`<div class="container section narrow center">
     <div class="card">
       ${c.icon('info', { size: 42 })}
@@ -350,7 +357,7 @@ function offline() {
       <p>Les brouillons de demande saisis sur cet appareil restent sauvegardés localement.</p>
       <div class="actions center">
         <a class="btn btn--primary" href="/services">Voir les services en cache</a>
-        <a class="btn btn--secondary" href="tel:${config.contact.phone.replace(/\s/g, '')}">${c.icon('phone', { size: 20 })} Appeler le ${config.contact.phone}</a>
+        <a class="btn btn--secondary" href="tel:${site.contact_phone.replace(/\s/g, '')}">${c.icon('phone', { size: 20 })} Appeler le ${site.contact_phone}</a>
       </div>
     </div>
   </div>`;

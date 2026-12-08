@@ -22,6 +22,8 @@ function adminNav(user, current) {
     <ul class="list-plain">
       <li><a href="/agent"${current === 'agent' ? raw(' aria-current="page"') : ''}>Missions terrain</a></li>
       <li><a href="/admin"${current === 'dossiers' ? raw(' aria-current="page"') : ''}>Tous les dossiers</a></li>
+      ${user.role === 'admin' ? html`<li><a href="/admin/services"${current === 'services' ? raw(' aria-current="page"') : ''}>Services & tarifs</a></li>` : ''}
+      ${user.role === 'admin' ? html`<li><a href="/admin/parametres"${current === 'parametres' ? raw(' aria-current="page"') : ''}>Paramètres & assistance</a></li>` : ''}
       ${user.role === 'admin' ? html`<li><a href="/admin/utilisateurs"${current === 'users' ? raw(' aria-current="page"') : ''}>Utilisateurs & rôles</a></li>` : ''}
     </ul>
     <p class="small muted">Connecté en tant que <strong>${user.full_name}</strong> (${domain.ROLES[user.role]})</p>
@@ -379,4 +381,140 @@ function users({ user, list, csrfToken }) {
   </div>`;
 }
 
-module.exports = { dashboard, agentDashboard, dossier, users };
+/* ================================================================== */
+/* Services souhaités, détails des frais & pièces requises (admin)     */
+/* ================================================================== */
+const SERVICE_FIELD_LABELS = {
+  category: 'Catégorie',
+  name: 'Nom du service',
+  summary: 'Description',
+  fee_amount: 'Honoraires Mandato',
+  express_fee_amount: 'Supplément Express',
+  travel_fee_amount: 'Frais de déplacement',
+  admin_fees_amount: 'Frais administratifs / débours',
+  admin_fees_note: 'Détails des frais de prestation',
+  delay_standard: 'Délai standard',
+  delay_express: 'Délai Express',
+  required_documents_text: 'Pièces requises',
+  sort_order: 'Ordre d\u2019affichage',
+};
+
+function serviceFormFields({ prefix, v = {}, errors = {}, submitLabel }) {
+  const docsText = v.required_documents_text !== undefined
+    ? v.required_documents_text
+    : (v.requiredDocuments || []).join('\n');
+  return html`
+    <div class="grid grid--2">
+      ${c.input({ id: `${prefix}-name`, name: 'name', label: 'Nom du « service souhaité »', value: v.name || '', error: errors.name, required: true, extra: { minlength: 3, maxlength: 140 } })}
+      ${c.select({ id: `${prefix}-category`, name: 'category', label: 'Catégorie', value: v.category || 'ETAT_CIVIL', error: errors.category, required: true, placeholder: null, options: Object.entries(domain.CATEGORIES).map(([value, cat]) => ({ value, label: cat.label })) })}
+    </div>
+    ${c.textarea({ id: `${prefix}-summary`, name: 'summary', label: 'Description affichée sur Services & tarifs', value: v.summary || '', error: errors.summary, required: true, rows: 2, extra: { minlength: 10, maxlength: 500 } })}
+    <fieldset class="fieldset field">
+      <legend class="label">Détails des frais de prestation (en FCFA)</legend>
+      <div class="grid grid--2">
+        ${c.input({ id: `${prefix}-fee`, name: 'fee_amount', label: 'Honoraires Mandato (FCFA)', value: v.fee_amount ?? 5000, error: errors.fee_amount, required: true, extra: { inputmode: 'numeric', pattern: '[0-9 ]*' } })}
+        ${c.input({ id: `${prefix}-express`, name: 'express_fee_amount', label: 'Supplément Express (FCFA)', value: v.express_fee_amount ?? 0, error: errors.express_fee_amount, required: true, extra: { inputmode: 'numeric', pattern: '[0-9 ]*' } })}
+        ${c.input({ id: `${prefix}-travel`, name: 'travel_fee_amount', label: 'Frais de déplacement / collecte (FCFA)', value: v.travel_fee_amount ?? 0, error: errors.travel_fee_amount, required: true, extra: { inputmode: 'numeric', pattern: '[0-9 ]*' } })}
+        ${c.input({ id: `${prefix}-admin-fees`, name: 'admin_fees_amount', label: 'Frais administratifs / timbres estimés (FCFA)', value: v.admin_fees_amount ?? 0, error: errors.admin_fees_amount, required: true, extra: { inputmode: 'numeric', pattern: '[0-9 ]*' } })}
+      </div>
+      ${c.textarea({ id: `${prefix}-admin-note`, name: 'admin_fees_note', label: 'Détails & précisions sur les frais de prestation', value: v.admin_fees_note || '', error: errors.admin_fees_note, rows: 2, hint: 'Ex. : « Timbre communal reversé au réel sur justificatif. » Affiché sous le tarif sur Services et Nouvelle démarche.', extra: { maxlength: 400 } })}
+    </fieldset>
+    <div class="grid grid--2">
+      ${c.input({ id: `${prefix}-delay-std`, name: 'delay_standard', label: 'Délai standard', value: v.delay_standard || '', error: errors.delay_standard, required: true, extra: { maxlength: 80 } })}
+      ${c.input({ id: `${prefix}-delay-exp`, name: 'delay_express', label: 'Délai Express', value: v.delay_express || '', error: errors.delay_express, extra: { maxlength: 80 } })}
+    </div>
+    ${c.textarea({ id: `${prefix}-docs`, name: 'required_documents_text', label: 'Pièces requises (une pièce par ligne)', value: docsText, error: errors.required_documents_text, required: true, rows: 4, hint: 'Chaque ligne devient une puce dans la liste des pièces requises (page Services et étape 3 du formulaire).', extra: { maxlength: 3000 } })}
+    <div class="grid grid--2">
+      ${c.input({ id: `${prefix}-sort`, name: 'sort_order', label: 'Ordre d\u2019affichage', value: v.sort_order ?? 1, error: errors.sort_order, extra: { inputmode: 'numeric', pattern: '[0-9 ]*' } })}
+      ${c.checkbox({ id: `${prefix}-active`, name: 'is_active', label: 'Service actif (proposé dans « Service souhaité » et sur le site)', checked: v.is_active === undefined ? true : Boolean(v.is_active) })}
+    </div>
+    <button type="submit" class="btn btn--primary">${c.icon('check', { size: 20 })} ${submitLabel}</button>
+  `;
+}
+
+function services({ user, list, csrfToken, createValues, createErrors = {}, openCreate = false, editId = null, editValues = null, editErrors = {} }) {
+  return html`
+  <div class="page-header page-header--compact"><div class="container container--wide">
+    <h1>Back-office — Services souhaités, frais & pièces requises</h1>
+    ${adminNav(user, 'services')}
+  </div></div>
+  <div class="container container--wide section">
+    <p class="lead">Ajoutez ou modifiez les démarches proposées dans la liste <strong>« Service souhaité »</strong>, leurs <strong>détails des frais de prestation</strong> et leurs <strong>pièces requises</strong>.</p>
+
+    <section class="card" aria-labelledby="new-service-title">
+      <details class="disclosure"${openCreate ? raw(' open') : ''}>
+        <summary id="new-service-title">${c.icon('plus', { size: 20 })} Ajouter un nouveau « service souhaité »</summary>
+        ${Object.keys(createErrors).length ? c.errorSummary(createErrors, SERVICE_FIELD_LABELS) : ''}
+        <form method="post" action="/admin/services" class="form" novalidate>
+          ${c.csrfField(csrfToken)}
+          ${serviceFormFields({ prefix: 'new-svc', v: createValues || { is_active: true, sort_order: list.length + 1 }, errors: createErrors, submitLabel: 'Créer le service' })}
+        </form>
+      </details>
+    </section>
+
+    <ul class="list-plain">
+      ${list.map((s) => {
+        const isEditingThis = editId === s.id;
+        const v = isEditingThis && editValues ? editValues : s;
+        const errs = isEditingThis ? editErrors : {};
+        return html`<li class="card">
+          <details class="disclosure"${isEditingThis ? raw(' open') : ''}>
+            <summary>
+              <strong>${s.name}</strong>
+              <span class="badge badge--${s.is_active ? 'info' : 'neutral'} badge--sm">${s.is_active ? 'Actif' : 'Masqué'}</span>
+              <span class="small muted"> — ${domain.CATEGORIES[s.category].label} · Honoraires : ${format.fcfa(s.fee_amount)} · ${s.requiredDocuments.length} pièce(s) requise(s)</span>
+            </summary>
+            ${Object.keys(errs).length ? c.errorSummary(errs, SERVICE_FIELD_LABELS) : ''}
+            <form method="post" action="/admin/services/${s.id}" class="form" novalidate>
+              ${c.csrfField(csrfToken)}
+              ${serviceFormFields({ prefix: `svc-${s.id}`, v, errors: errs, submitLabel: 'Enregistrer ce service' })}
+            </form>
+          </details>
+        </li>`;
+      })}
+    </ul>
+  </div>`;
+}
+
+/* ================================================================== */
+/* Paramètres généraux (assistance, horaires, détails frais)           */
+/* ================================================================== */
+const SETTINGS_LABELS = {
+  contact_phone: 'Numéro de téléphone de l\u2019assistance',
+  contact_whatsapp: 'Numéro WhatsApp',
+  contact_email: 'Adresse e-mail de contact',
+  opening_hours: 'Heures d\u2019ouverture',
+  fees_details: 'Détails généraux des frais de prestation',
+};
+
+function settingsPage({ user, values = {}, errors = {}, csrfToken }) {
+  return html`
+  <div class="page-header page-header--compact"><div class="container container--wide">
+    <h1>Back-office — Assistance, horaires & détails des frais</h1>
+    ${adminNav(user, 'parametres')}
+  </div></div>
+  <div class="container container--wide section">
+    <div class="card narrow">
+      <p class="muted">Ces informations sont affichées immédiatement dans la barre d\u2019assistance, le pied de page, l\u2019espace client et la page <strong>Services & tarifs</strong>.</p>
+      ${c.errorSummary(errors, SETTINGS_LABELS)}
+      <form method="post" action="/admin/parametres" class="form" novalidate data-validate>
+        ${c.csrfField(csrfToken)}
+        <fieldset class="fieldset field">
+          <legend class="label">Coordonnées de l\u2019assistance & horaires</legend>
+          ${c.input({ name: 'contact_phone', label: 'Numéro de téléphone de l\u2019assistance', type: 'tel', value: values.contact_phone || '', error: errors.contact_phone, required: true, hint: 'Ex. : +221 33 000 00 00', extra: { inputmode: 'tel', 'data-phone': 'true' } })}
+          ${c.input({ name: 'contact_whatsapp', label: 'Numéro WhatsApp', type: 'tel', value: values.contact_whatsapp || '', error: errors.contact_whatsapp, required: true, hint: 'Ex. : +221 77 000 00 00', extra: { inputmode: 'tel', 'data-phone': 'true' } })}
+          ${c.input({ name: 'contact_email', label: 'Adresse e-mail de contact', type: 'email', value: values.contact_email || '', error: errors.contact_email, required: true, hint: 'Ex. : contact@mandato.demo' })}
+          ${c.input({ name: 'opening_hours', label: 'Heures d\u2019ouverture', value: values.opening_hours || '', error: errors.opening_hours, required: true, hint: 'Ex. : Du lundi au samedi, 8 h – 19 h', extra: { minlength: 3, maxlength: 140 } })}
+        </fieldset>
+        <fieldset class="fieldset field">
+          <legend class="label">Frais de prestation</legend>
+          ${c.textarea({ name: 'fees_details', label: 'Explication générale des frais de prestation (page Services & tarifs)', value: values.fees_details || '', error: errors.fees_details, required: true, rows: 4, hint: 'Affichée dans l\u2019encadré « Honoraires ou frais administratifs : quelle différence ? ».', extra: { minlength: 10, maxlength: 1000 } })}
+          <p class="small muted">Pour modifier les tarifs et les pièces requises de chaque démarche individuellement, rendez-vous dans <a href="/admin/services">Services & tarifs</a>.</p>
+        </fieldset>
+        <button type="submit" class="btn btn--primary">${c.icon('check', { size: 20 })} Enregistrer les paramètres</button>
+      </form>
+    </div>
+  </div>`;
+}
+
+module.exports = { dashboard, agentDashboard, dossier, users, services, settingsPage };

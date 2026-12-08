@@ -7,7 +7,7 @@ const { html, raw } = require('../html');
 const c = require('../components');
 const domain = require('../../lib/domain');
 const format = require('../../lib/format');
-const config = require('../../config');
+const { DEFAULT_SETTINGS } = require('../../services/settings');
 
 const FILE_ACCEPT = 'image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp';
 
@@ -308,7 +308,8 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
 /* ================================================================== */
 /* Onglet 4 — Profil & Aide                                            */
 /* ================================================================== */
-function profil({ user, csrfToken }) {
+function profil({ user, csrfToken, settings }) {
+  const site = settings || DEFAULT_SETTINGS;
   return html`
   <div class="page-header page-header--compact"><div class="container">
     <h1>Profil & aide</h1>
@@ -375,10 +376,11 @@ function profil({ user, csrfToken }) {
       <div>
         <section class="card" aria-labelledby="support-title">
           <h2 id="support-title" class="h3">${c.icon('phone')} Assistance directe</h2>
-          <p>Un conseiller Mandato vous accompagne par téléphone ou WhatsApp, du lundi au samedi de 8 h à 19 h.</p>
+          <p>Un conseiller Mandato vous accompagne par téléphone ou WhatsApp (${site.opening_hours}).</p>
           <div class="actions">
-            <a class="btn btn--primary" href="tel:${config.contact.phone.replace(/\s/g, '')}">${c.icon('phone')} Appeler le ${config.contact.phone}</a>
-            <a class="btn btn--secondary" href="https://wa.me/${config.contact.whatsapp.replace(/\D/g, '')}">Écrire sur WhatsApp</a>
+            <a class="btn btn--primary" href="tel:${site.contact_phone.replace(/\s/g, '')}">${c.icon('phone')} Appeler le ${site.contact_phone}</a>
+            <a class="btn btn--secondary" href="https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}">Écrire sur WhatsApp (${site.contact_whatsapp})</a>
+            <a class="btn btn--ghost" href="mailto:${site.contact_email}">${c.icon('mail')} ${site.contact_email}</a>
           </div>
         </section>
 

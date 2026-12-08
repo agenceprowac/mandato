@@ -27,7 +27,7 @@ async function renderHome(req, res) {
     activeRequests = allItems.filter((r) => !['CLOTUREE', 'ANNULEE'].includes(r.status));
   }
   const services = await requests.listServices();
-  page(req, res, 'Accueil', pages.home({ services, activeRequests, user: req.user }));
+  page(req, res, 'Accueil', pages.home({ services, activeRequests, user: req.user, settings: res.locals.settings }));
 }
 
 router.get('/', renderHome);
@@ -38,16 +38,16 @@ router.get('/services', async (req, res) => {
   const q = str(req.query.q, 80);
   const services = await requests.listServices();
   page(req, res, category ? `Services : ${domain.CATEGORIES[category].label}` : 'Services & tarifs',
-    pages.services({ services, category, q }),
+    pages.services({ services, category, q, settings: res.locals.settings }),
     { description: 'Tarifs des démarches administratives en FCFA : honoraires, frais administratifs, délais et pièces requises.' });
 });
 
 router.get('/hors-ligne', (req, res) => {
-  page(req, res, 'Hors ligne', pages.offline());
+  page(req, res, 'Hors ligne', pages.offline({ settings: res.locals.settings }));
 });
 
 router.get('/fonctionnement-securite', (req, res) => {
-  page(req, res, 'Fonctionnement & sécurité', pages.fonctionnement());
+  page(req, res, 'Fonctionnement & sécurité', pages.fonctionnement({ settings: res.locals.settings }));
 });
 
 router.get('/suivi', (req, res) => {
@@ -66,7 +66,7 @@ router.post('/suivi', rateLimit({ key: 'suivi', max: 15, windowMs: 15 * 60 * 100
   return page(req, res, `Suivi ${request.reference}`, pages.suivi({ values, result: request }));
 });
 
-router.get('/accessibilite', (req, res) => page(req, res, 'Accessibilité', pages.accessibilite()));
-router.get('/confidentialite', (req, res) => page(req, res, 'Politique de confidentialité', pages.confidentialite()));
+router.get('/accessibilite', (req, res) => page(req, res, 'Accessibilité', pages.accessibilite({ settings: res.locals.settings })));
+router.get('/confidentialite', (req, res) => page(req, res, 'Politique de confidentialité', pages.confidentialite({ settings: res.locals.settings })));
 
 module.exports = { router, page };

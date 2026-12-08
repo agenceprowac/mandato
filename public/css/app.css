@@ -523,7 +523,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 /* ---------- Back-office ---------- */
 .main--wide { background: var(--surface-tint); }
 .admin-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
-.admin-nav ul { display: flex; gap: .5rem; }
+.admin-nav ul { display: flex; flex-wrap: wrap; gap: .5rem; }
 .admin-nav a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: var(--radius-sm); text-decoration: none; font-weight: 700; border: 2px solid var(--line); }
 .admin-nav a[aria-current="page"] { background: var(--blue-900); color: #fff; border-color: var(--blue-900); }
 .admin-nav p { margin: 0; }

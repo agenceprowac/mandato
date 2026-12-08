@@ -8,6 +8,7 @@
 const { html, raw } = require('./html');
 const { icon } = require('./components');
 const config = require('../config');
+const { DEFAULT_SETTINGS } = require('../services/settings');
 
 const NAV = [
   { href: '/', label: 'Accueil' },
@@ -65,6 +66,7 @@ function accountLinks(user, csrfToken, currentPath) {
  */
 function layout({ title, body, locals = {}, path = '/', description, wide = false }) {
   const { user, flash, csrfToken } = locals;
+  const site = locals.settings || DEFAULT_SETTINGS;
   return html`<!doctype html>
 <html lang="fr">
 <head>
@@ -88,7 +90,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
 
   <div class="a11y-bar" role="region" aria-label="Assistance téléphonique">
     <div class="container container--header a11y-bar__inner">
-      <a class="a11y-bar__phone" href="tel:${config.contact.phone.replace(/\s/g, '')}">${icon('phone', { size: 18 })} Besoin d\u2019aide ? ${config.contact.phone}</a>
+      <a class="a11y-bar__phone" href="tel:${site.contact_phone.replace(/\s/g, '')}">${icon('phone', { size: 18 })} Besoin d\u2019aide ? ${site.contact_phone}</a>
     </div>
   </div>
 
@@ -100,7 +102,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
       </a>
       <div class="header-mobile-actions">
         ${user && user.isStaff ? html`<a class="btn btn--ghost btn--sm" href="/agent" aria-label="Mode agent terrain">${icon('mapPin', { size: 20 })} Agent</a>` : ''}
-        <a class="btn btn--secondary btn--sm header-call" href="tel:${config.contact.phone.replace(/\s/g, '')}" aria-label="Appeler l\u2019assistance au ${config.contact.phone}">${icon('phone', { size: 20 })} Appeler</a>
+        <a class="btn btn--secondary btn--sm header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })} Appeler</a>
       </div>
       <nav id="menu-principal" class="site-nav" aria-label="Navigation principale">
         <ul class="site-nav__list">
@@ -135,10 +137,10 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
       <div>
         <h2 class="site-footer__title">Nous contacter</h2>
         <ul class="list-plain">
-          <li><a href="tel:${config.contact.phone.replace(/\s/g, '')}">Téléphone : ${config.contact.phone}</a></li>
-          <li><a href="https://wa.me/${config.contact.whatsapp.replace(/\D/g, '')}">WhatsApp : ${config.contact.whatsapp}</a></li>
-          <li><a href="mailto:${config.contact.email}">${config.contact.email}</a></li>
-          <li>Du lundi au samedi, 8 h – 19 h</li>
+          <li><a href="tel:${site.contact_phone.replace(/\s/g, '')}">Téléphone : ${site.contact_phone}</a></li>
+          <li><a href="https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}">WhatsApp : ${site.contact_whatsapp}</a></li>
+          <li><a href="mailto:${site.contact_email}">${site.contact_email}</a></li>
+          <li>${site.opening_hours}</li>
         </ul>
       </div>
       <div>

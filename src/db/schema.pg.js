@@ -161,6 +161,11 @@ module.exports = [
     read_at     TEXT,
     created_at  TEXT    NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
   )`,
+  `CREATE TABLE IF NOT EXISTS site_settings (
+    key         TEXT    PRIMARY KEY,
+    value       TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  )`,
   'ALTER TABLE users ENABLE ROW LEVEL SECURITY',
   'ALTER TABLE sessions ENABLE ROW LEVEL SECURITY',
   'ALTER TABLE services ENABLE ROW LEVEL SECURITY',
@@ -170,4 +175,5 @@ module.exports = [
   'ALTER TABLE request_timeline ENABLE ROW LEVEL SECURITY',
   'ALTER TABLE invoices ENABLE ROW LEVEL SECURITY',
   'ALTER TABLE notifications ENABLE ROW LEVEL SECURITY',
+  'ALTER TABLE site_settings ENABLE ROW LEVEL SECURITY',
 ];

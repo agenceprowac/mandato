@@ -38,6 +38,7 @@ const ICON_PATHS = {
   camera: '<path d="M4 7h3l2-2h6l2 2h3a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z"/><circle cx="12" cy="13" r="3.5"/>',
   mapPin: '<path d="M12 21s-6-5.7-6-11a6 6 0 1112 0c0 5.3-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 };
 
 function icon(name, { size = 24, className = 'icon' } = {}) {
@@ -62,8 +63,8 @@ function errorHtml(id, error) {
   return html`<p class="field-error" id="${id}-error"${error ? '' : raw(' hidden')}>${icon('alert', { size: 18 })}<span>${error ? html`<span class="sr-only">Erreur : </span>${error}` : ''}</span></p>`;
 }
 
-function input({ name, label, value = '', error, hint, type = 'text', required = false, autocomplete, extra = {}, className = '' }) {
-  const id = fieldId(name);
+function input({ id: customId, name, label, value = '', error, hint, type = 'text', required = false, autocomplete, extra = {}, className = '' }) {
+  const id = customId || fieldId(name);
   return html`<div class="field ${className} ${error ? 'field--error' : ''}" data-field="${name}">
     ${labelHtml(id, label, required)}
     ${errorHtml(id, error)}
@@ -72,8 +73,8 @@ function input({ name, label, value = '', error, hint, type = 'text', required =
   </div>`;
 }
 
-function textarea({ name, label, value = '', error, hint, required = false, rows = 4, extra = {} }) {
-  const id = fieldId(name);
+function textarea({ id: customId, name, label, value = '', error, hint, required = false, rows = 4, extra = {} }) {
+  const id = customId || fieldId(name);
   return html`<div class="field ${error ? 'field--error' : ''}" data-field="${name}">
     ${labelHtml(id, label, required)}
     ${errorHtml(id, error)}
@@ -82,8 +83,8 @@ function textarea({ name, label, value = '', error, hint, required = false, rows
   </div>`;
 }
 
-function select({ name, label, value = '', options, error, hint, required = false, placeholder = 'Choisir…', extra = {} }) {
-  const id = fieldId(name);
+function select({ id: customId, name, label, value = '', options, error, hint, required = false, placeholder = 'Choisir…', extra = {} }) {
+  const id = customId || fieldId(name);
   return html`<div class="field ${error ? 'field--error' : ''}" data-field="${name}">
     ${labelHtml(id, label, required)}
     ${errorHtml(id, error)}
@@ -114,8 +115,8 @@ function radioCards({ name, legend, value, options, error, hint, required = true
   </fieldset>`;
 }
 
-function checkbox({ name, label, checked, hint, error, required = false, extra = {} }) {
-  const id = fieldId(name);
+function checkbox({ id: customId, name, label, checked, hint, error, required = false, extra = {} }) {
+  const id = customId || fieldId(name);
   return html`<div class="field field--checkbox ${error ? 'field--error' : ''}" data-field="${name}">
     ${errorHtml(id, error)}
     <div class="checkbox">

@@ -24,7 +24,7 @@ const FIELD_TO_CATEGORY = { piece_identite: 'PIECE_IDENTITE', justificatifs: 'JU
 async function renderForm(req, res, { values = {}, errors = {}, uploadNotice } = {}) {
   const services = await requests.listServices();
   page(req, res, Object.keys(errors).length ? 'Erreur — Faire une demande' : 'Nouvelle démarche', views.demandeForm({
-    services, values, errors, user: req.user, csrfToken: req.csrfToken, uploadNotice,
+    services, values, errors, user: req.user, csrfToken: req.csrfToken, uploadNotice, settings: res.locals.settings,
   }));
 }
 

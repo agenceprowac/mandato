@@ -324,6 +324,9 @@
         var d = el('div', null, 'price__row'); d.appendChild(el('dt', row[0])); d.appendChild(el('dd', row[1])); dl.appendChild(d);
       });
       preview.appendChild(dl);
+      if (opt.dataset.adminFeesNote) {
+        preview.appendChild(el('p', opt.dataset.adminFeesNote, 'small muted'));
+      }
       preview.appendChild(el('p', 'Pièces généralement requises :', 'label'));
       var docs = (opt.dataset.docs || '').split('|').filter(Boolean);
       var ul = el('ul');

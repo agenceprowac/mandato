@@ -9,6 +9,7 @@ const express = require('express');
 const config = require('./src/config');
 const { migrate, one } = require('./src/db/database');
 const security = require('./src/middleware/security');
+const { getSiteSettings } = require('./src/services/settings');
 const { layout } = require('./src/views/layout');
 const { errorPage } = require('./src/views/pages/public');
 
@@ -46,6 +47,7 @@ app.get('/favicon.ico', (req, res) => res.redirect(301, '/images/logo-mark.png')
 // --- Initialisation base (sans bloquer les fichiers statiques)
 app.use(async (req, res, next) => {
   await ensureReady();
+  res.locals.settings = await getSiteSettings();
   next();
 });
 

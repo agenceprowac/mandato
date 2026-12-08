@@ -321,3 +321,82 @@ test('parsePostgresConnection : tolère caractères spéciaux, guillemets, préf
     /YOUR-DATABASE-PASSWORD/
   );
 });
+
+test('back-office : gestion des services souhaités, frais de prestation, pièces requises et assistance', async () => {
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+
+  const agent = client();
+  await agent.login('agent@mandato.demo');
+  assert.strictEqual((await agent.req('/admin/services')).status, 403);
+  assert.strictEqual((await agent.req('/admin/parametres')).status, 403);
+
+  // 1. Mise à jour des coordonnées d'assistance, horaires et détails des frais généraux
+  assert.strictEqual((await admin.req('/admin/parametres')).status, 200);
+  await admin.postForm('/admin/parametres', {
+    contact_phone: '+221 33 888 77 66',
+    contact_whatsapp: '+221 77 999 88 77',
+    contact_email: 'assistance@mandato.sn',
+    opening_hours: 'Du lundi au vendredi, 8 h 30 – 18 h',
+    fees_details: 'Honoraires transparents incluant suivi complet ; débours officiels facturés sur reçu.',
+  }, '/admin/parametres');
+
+  const homeRes = await client().req('/');
+  assert.match(homeRes.text_, /\+221 33 888 77 66/);
+  assert.match(homeRes.text_, /assistance@mandato\.sn/);
+  assert.match(homeRes.text_, /Du lundi au vendredi, 8 h 30 – 18 h/);
+
+  const profilRes = await admin.req('/profil');
+  assert.match(profilRes.text_, /\+221 77 999 88 77/);
+
+  // 2. Ajout et édition d'un service souhaité + pièces requises + détails des frais de prestation
+  assert.strictEqual((await admin.req('/admin/services')).status, 200);
+  await admin.postForm('/admin/services', {
+    name: 'Casier judiciaire bulletin n°3',
+    category: 'ETAT_CIVIL',
+    summary: 'Demande et retrait rapide de votre extrait de casier judiciaire au greffe.',
+    fee_amount: '8500',
+    express_fee_amount: '4000',
+    travel_fee_amount: '1500',
+    admin_fees_amount: '500',
+    admin_fees_note: 'Timbre judiciaire officiel de 500 FCFA inclus sur justificatif.',
+    delay_standard: '3 à 4 jours ouvrés',
+    delay_express: '24 h',
+    required_documents_text: 'Copie CNI en cours de validité\nExtrait de naissance récent\nMandat signé',
+    sort_order: '7',
+    is_active: 'on',
+  }, '/admin/services');
+
+  const servicesPublic = await client().req('/services');
+  assert.match(servicesPublic.text_, /Casier judiciaire bulletin n°3/);
+  assert.match(servicesPublic.text_, /Timbre judiciaire officiel de 500 FCFA/);
+  assert.match(servicesPublic.text_, /Honoraires transparents incluant suivi complet/);
+  assert.match(servicesPublic.text_, /Extrait de naissance récent/);
+
+  const demandePage = await client().req('/nouvelle-demande');
+  assert.match(demandePage.text_, /Casier judiciaire bulletin n°3/);
+  assert.match(demandePage.text_, /data-admin-fees-note="Timbre judiciaire officiel de 500 FCFA/);
+  assert.match(demandePage.text_, /Copie CNI en cours de validité\|Extrait de naissance récent\|Mandat signé/);
+
+  // Modification d'un service existant (id 1)
+  await admin.postForm('/admin/services/1', {
+    name: 'Extrait d\u2019acte de naissance (mis à jour)',
+    category: 'ETAT_CIVIL',
+    summary: 'Retrait complet auprès de la mairie ou centre d\u2019état civil compétent.',
+    fee_amount: '5500',
+    express_fee_amount: '5000',
+    travel_fee_amount: '1500',
+    admin_fees_amount: '1000',
+    admin_fees_note: 'Timbre communal mis à jour selon la commune.',
+    delay_standard: '2 à 4 jours ouvrés',
+    delay_express: '24 h',
+    required_documents_text: 'Pièce d\u2019identité recto-verso\nMandat signé',
+    sort_order: '1',
+    is_active: 'on',
+  }, '/admin/services');
+
+  const servicesUpdated = await client().req('/services');
+  assert.match(servicesUpdated.text_, /Extrait d\u2019acte de naissance \(mis à jour\)/);
+  assert.match(servicesUpdated.text_, /Timbre communal mis à jour/);
+  assert.match(servicesUpdated.text_, /Pièce d\u2019identité recto-verso/);
+});

@@ -346,38 +346,84 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
 }
 
 /* ================================================================== */
-/* Utilisateurs                                                        */
+/* Utilisateurs (ajout, coordonnées & rôles)                           */
 /* ================================================================== */
-function users({ user, list, csrfToken }) {
+const USER_FIELD_LABELS = {
+  full_name: 'Nom complet',
+  email: 'Adresse e-mail',
+  phone: 'Téléphone',
+  role: 'Rôle',
+  password: 'Mot de passe',
+};
+
+function userFormFields({ prefix, v = {}, errors = {}, isNew = false, isSelf = false, submitLabel }) {
+  return html`
+    <div class="grid grid--2">
+      ${c.input({ id: `${prefix}-name`, name: 'full_name', label: 'Nom complet', value: v.full_name || '', error: errors.full_name, required: true, extra: { minlength: 2, maxlength: 120 } })}
+      ${c.input({ id: `${prefix}-email`, name: 'email', label: 'Adresse e-mail', type: 'email', value: v.email || '', error: errors.email, required: true })}
+    </div>
+    <div class="grid grid--2">
+      ${c.input({ id: `${prefix}-phone`, name: 'phone', label: 'Téléphone', type: 'tel', value: v.phone || '', error: errors.phone, hint: 'Ex. : +221 77 123 45 67', extra: { inputmode: 'tel', 'data-phone': 'true' } })}
+      ${isSelf
+        ? html`<div class="field"><p class="label">Rôle</p><p><strong>${domain.ROLES[v.role]}</strong> <span class="small muted">(votre compte — rôle protégé)</span></p><input type="hidden" name="role" value="${v.role}"></div>`
+        : c.select({ id: `${prefix}-role`, name: 'role', label: 'Rôle', value: v.role || 'client', error: errors.role, required: true, placeholder: null, options: Object.entries(domain.ROLES).map(([value, label]) => ({ value, label })) })}
+    </div>
+    <div class="grid grid--2">
+      ${c.input({ id: `${prefix}-pwd`, name: isNew ? 'password' : 'new_password', label: isNew ? 'Mot de passe initial' : 'Nouveau mot de passe', type: 'password', error: errors.password, required: isNew, hint: isNew ? '10 caractères min. (lettre + chiffre).' : 'Laissez vide pour conserver le mot de passe actuel.', extra: isNew ? { minlength: 10, autocomplete: 'new-password' } : { autocomplete: 'new-password' } })}
+      ${isSelf
+        ? html`<div class="field"><p class="label">Statut</p><p><span class="badge badge--success badge--sm">Actif</span> <span class="small muted">(votre session actuelle)</span></p><input type="hidden" name="is_active" value="on"></div>`
+        : c.checkbox({ id: `${prefix}-active`, name: 'is_active', label: 'Compte actif', checked: v.is_active === undefined ? true : Boolean(v.is_active) })}
+    </div>
+    <button type="submit" class="btn btn--primary">${c.icon('check', { size: 20 })} ${submitLabel}</button>
+  `;
+}
+
+function users({ user, list, csrfToken, createValues, createErrors = {}, openCreate = false, editId = null, editValues = null, editErrors = {} }) {
   return html`
   <div class="page-header page-header--compact"><div class="container container--wide">
     <h1>Utilisateurs & rôles</h1>
     ${adminNav(user, 'users')}
   </div></div>
   <div class="container container--wide section">
-    <div class="table-wrap" role="region" aria-labelledby="users-caption" tabindex="0">
-      <table class="table">
-        <caption id="users-caption" class="sr-only">Utilisateurs de la plateforme</caption>
-        <thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Dossiers</th><th scope="col">Dernière connexion</th><th scope="col">Rôle et statut</th></tr></thead>
-        <tbody>
-          ${list.map((u) => html`<tr>
-            <th scope="row">${u.full_name}${u.is_active ? '' : html` <span class="badge badge--neutral badge--sm">Désactivé</span>`}</th>
-            <td>${u.email}</td>
-            <td>${u.request_count}</td>
-            <td>${u.last_login_at ? format.dateTime(u.last_login_at) : '—'}</td>
-            <td>${u.id === user.id ? html`<span>${domain.ROLES[u.role]} (vous)</span>` : html`<form method="post" action="/admin/utilisateurs/${u.id}" class="inline-form inline-form--row">
+    <section class="card" aria-labelledby="new-user-title">
+      <details class="disclosure"${openCreate ? raw(' open') : ''}>
+        <summary id="new-user-title">${c.icon('plus', { size: 20 })} Ajouter un utilisateur</summary>
+        ${Object.keys(createErrors).length ? c.errorSummary(createErrors, USER_FIELD_LABELS) : ''}
+        <form method="post" action="/admin/utilisateurs" class="form" novalidate data-validate>
+          ${c.csrfField(csrfToken)}
+          ${userFormFields({ prefix: 'new-user', v: createValues || { role: 'agent', is_active: true }, errors: createErrors, isNew: true, submitLabel: 'Créer l\u2019utilisateur' })}
+        </form>
+      </details>
+    </section>
+
+    <ul class="list-plain">
+      ${list.map((u) => {
+        const isEditingThis = editId === u.id;
+        const isSelf = u.id === user.id;
+        const v = isEditingThis && editValues ? editValues : u;
+        const errs = isEditingThis ? editErrors : {};
+        return html`<li class="card">
+          <div class="dossier-card__head">
+            <div>
+              <h2 class="h4">${u.full_name}${isSelf ? ' (vous)' : ''}</h2>
+              <p class="small muted">${u.email}${u.phone ? ` · ${u.phone}` : ''} · ${u.request_count} dossier(s) · Dernière connexion : ${u.last_login_at ? format.dateTime(u.last_login_at) : '—'}</p>
+            </div>
+            <div>
+              <span class="badge badge--info badge--sm">${domain.ROLES[u.role]}</span>
+              ${u.is_active ? '' : html` <span class="badge badge--neutral badge--sm">Désactivé</span>`}
+            </div>
+          </div>
+          <details class="disclosure"${isEditingThis ? raw(' open') : ''}>
+            <summary class="user-edit-summary">Modifier coordonnées, mot de passe ou rôle</summary>
+            ${Object.keys(errs).length ? c.errorSummary(errs, USER_FIELD_LABELS) : ''}
+            <form method="post" action="/admin/utilisateurs/${u.id}" class="form" novalidate>
               ${c.csrfField(csrfToken)}
-              <label class="sr-only" for="role-${u.id}">Rôle de ${u.full_name}</label>
-              <select class="input input--sm" id="role-${u.id}" name="role">
-                ${Object.entries(domain.ROLES).map(([value, label]) => html`<option value="${value}"${u.role === value ? raw(' selected') : ''}>${label}</option>`)}
-              </select>
-              <label class="checkbox checkbox--inline"><input type="checkbox" name="is_active" value="on"${u.is_active ? raw(' checked') : ''}> Actif</label>
-              <button type="submit" class="btn btn--secondary btn--sm">Enregistrer<span class="sr-only"> pour ${u.full_name}</span></button>
-            </form>`}</td>
-          </tr>`)}
-        </tbody>
-      </table>
-    </div>
+              ${userFormFields({ prefix: `usr-${u.id}`, v, errors: errs, isNew: false, isSelf, submitLabel: 'Enregistrer' })}
+            </form>
+          </details>
+        </li>`;
+      })}
+    </ul>
   </div>`;
 }
 

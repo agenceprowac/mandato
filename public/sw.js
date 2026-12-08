@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'mandato-static-v3';
+const CACHE_NAME = 'mandato-static-v4';
 const STATIC_ASSETS = [
   '/css/app.css',
   '/js/prefs.js',
@@ -70,4 +70,23 @@ self.addEventListener('fetch', (event) => {
       }),
     );
   }
+});
+
+// Ouverture du dossier ciblé lorsqu'on touche une notification mobile
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath = (event.notification.data && event.notification.data.url) || '/notifications';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.navigate(targetUrl).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return undefined;
+    }),
+  );
 });

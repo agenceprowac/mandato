@@ -45,7 +45,12 @@ function flashBlock(flash) {
   </div>`;
 }
 
-function accountLinks(user, csrfToken, currentPath) {
+function notifPill(count) {
+  const n = Number(count) || 0;
+  return html`<span class="notif-badge" data-notif-badge${n > 0 ? '' : raw(' hidden')}>${n > 99 ? '99+' : n}</span>`;
+}
+
+function accountLinks(user, csrfToken, currentPath, unreadCount = 0) {
   if (!user) {
     return html`<a class="btn btn--ghost btn--sm" href="/connexion"${isCurrent(currentPath, '/connexion') ? raw(' aria-current="page"') : ''}>${icon('user', { size: 20 })} Se connecter</a>`;
   }
@@ -53,6 +58,7 @@ function accountLinks(user, csrfToken, currentPath) {
     ? html`<a class="btn btn--ghost btn--sm" href="/agent"${isCurrent(currentPath, '/agent') || isCurrent(currentPath, '/admin') ? raw(' aria-current="page"') : ''}>${icon('users', { size: 20 })} Missions & Admin</a>`
     : html`<a class="btn btn--ghost btn--sm" href="/dossiers"${isCurrent(currentPath, '/dossiers') || isCurrent(currentPath, '/mon-espace') ? raw(' aria-current="page"') : ''}>${icon('folder', { size: 20 })} Mes dossiers</a>`;
   return html`${space}
+    <a class="btn btn--ghost btn--sm notif-link" href="/notifications"${isCurrent(currentPath, '/notifications') ? raw(' aria-current="page"') : ''} aria-label="Notifications${unreadCount ? ` (${unreadCount} non lue(s))` : ''}">${icon('bell', { size: 20 })} Alertes ${notifPill(unreadCount)}</a>
     <a class="btn btn--ghost btn--sm" href="/profil"${isCurrent(currentPath, '/profil') ? raw(' aria-current="page"') : ''}>${icon('user', { size: 20 })} Profil</a>`;
 }
 
@@ -65,7 +71,7 @@ function accountLinks(user, csrfToken, currentPath) {
  * @param {string} [opts.description]
  */
 function layout({ title, body, locals = {}, path = '/', description, wide = false }) {
-  const { user, flash, csrfToken } = locals;
+  const { user, flash, csrfToken, unreadNotifications = 0 } = locals;
   const site = locals.settings || DEFAULT_SETTINGS;
   return html`<!doctype html>
 <html lang="fr">
@@ -85,7 +91,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
   <script src="/js/prefs.js"></script>
   <script src="/js/app.js" defer></script>
 </head>
-<body>
+<body data-authenticated="${user ? '1' : '0'}">
   <a class="skip-link" href="#contenu">Aller au contenu principal</a>
 
   <div class="a11y-bar" role="region" aria-label="Assistance téléphonique">
@@ -101,6 +107,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
         <span class="brand__text"><span class="brand__name">${config.appName}</span><span class="brand__tagline">Conciergerie administrative</span></span>
       </a>
       <div class="header-mobile-actions">
+        ${user ? html`<a class="btn btn--ghost btn--sm notif-link" href="/notifications" aria-label="Notifications${unreadNotifications ? ` (${unreadNotifications} non lue(s))` : ''}">${icon('bell', { size: 20 })}${notifPill(unreadNotifications)}</a>` : ''}
         ${user && user.isStaff ? html`<a class="btn btn--ghost btn--sm" href="/agent" aria-label="Mode agent terrain">${icon('mapPin', { size: 20 })} Agent</a>` : ''}
         <a class="btn btn--secondary btn--sm header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })} Appeler</a>
       </div>
@@ -109,7 +116,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
           ${NAV.map((item) => html`<li><a href="${item.href}"${isCurrent(path, item.href) ? raw(' aria-current="page"') : ''}>${item.label}</a></li>`)}
         </ul>
         <div class="site-nav__actions">
-          ${accountLinks(user, csrfToken, path)}
+          ${accountLinks(user, csrfToken, path, unreadNotifications)}
           <a class="btn btn--primary btn--sm" href="/nouvelle-demande">Nouvelle démarche</a>
         </div>
       </nav>
@@ -122,6 +129,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
       <span data-network-text></span>
     </div>
   </div>
+  <div class="notif-toast-region" data-notif-toast-region role="status" aria-live="polite" aria-atomic="true"></div>
 
   <main id="contenu" tabindex="-1" class="${wide ? 'main main--wide' : 'main'}">
     ${flash ? html`<div class="container">${flashBlock(flash)}</div>` : ''}

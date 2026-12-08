@@ -596,6 +596,30 @@ textarea.input { min-height: 96px; resize: vertical; }
 .bottom-nav__item[aria-current="page"] .icon { color: var(--sage-800); }
 @media (min-width: 1180px) { .bottom-nav { display: none; } }
 
+/* ---------- Notifications mobiles (pastilles, alertes temps réel & liste) ---------- */
+.notif-link { position: relative; gap: .35rem; }
+.notif-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.35rem; height: 1.35rem; padding: 0 .35rem;
+  border-radius: 999px; background: var(--mint-500); color: var(--blue-900);
+  font-size: .78rem; font-weight: 800; line-height: 1;
+}
+.notif-toast-region {
+  position: fixed; top: .75rem; left: 50%; transform: translateX(-50%);
+  width: min(92vw, 440px); z-index: 60; pointer-events: none;
+}
+.notif-toast {
+  pointer-events: auto; background: var(--blue-900); color: #fff;
+  border: 2px solid var(--mint-500); border-radius: var(--radius);
+  padding: .9rem 1rem; box-shadow: 0 10px 28px rgba(10, 25, 47, .28);
+}
+.notif-toast__title { margin: 0 0 .25rem; font-weight: 800; color: var(--mint-500); }
+.notif-toast__body { margin: 0 0 .65rem; font-size: .95rem; }
+.notif-toast__actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.notif-toast .btn--ghost { color: #fff; border-color: rgba(255,255,255,.35); }
+.notif-item--unread { border-left: 5px solid var(--mint-500); background: var(--sage-100); }
+.user-edit-summary { cursor: pointer; font-weight: 700; }
+
 /* ---------- Pied de page (masqué sur mobile où la barre inférieure + Profil & Aide prennent le relais) ---------- */
 .site-footer { display: none; background: var(--blue-900); color: #e8eef6; margin-top: 3rem; padding: 2.5rem 0 1rem; }
 @media (min-width: 1180px) { .site-footer { display: block; } }

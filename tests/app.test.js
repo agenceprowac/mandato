@@ -16,8 +16,11 @@ process.env.STORAGE_DIR = path.join(tmp, 'storage');
 process.env.NODE_ENV = 'test';
 
 const app = require('../server');
+const { clearRateLimits } = require('../src/middleware/security');
 const { REFERENCE_PATTERN, generateRequestReference } = require('../src/lib/reference');
 const { createPdf } = require('../src/lib/pdf');
+
+test.beforeEach(() => clearRateLimits());
 
 let server;
 let base;
@@ -399,4 +402,93 @@ test('back-office : gestion des services souhaités, frais de prestation, pièce
   assert.match(servicesUpdated.text_, /Extrait d\u2019acte de naissance \(mis à jour\)/);
   assert.match(servicesUpdated.text_, /Timbre communal mis à jour/);
   assert.match(servicesUpdated.text_, /Pièce d\u2019identité recto-verso/);
+});
+
+test('back-office : ajout utilisateur, modification coordonnées et rôle', async () => {
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+
+  const agent = client();
+  await agent.login('agent@mandato.demo');
+  assert.strictEqual((await agent.req('/admin/utilisateurs')).status, 403);
+
+  // Ajout d'un nouvel utilisateur agent
+  await admin.req('/admin/utilisateurs');
+  await admin.postForm('/admin/utilisateurs', {
+    full_name: 'Ndeye Kouyaté',
+    email: 'ndeye.kouyate@mandato.demo',
+    phone: '+221 77 555 00 11',
+    role: 'agent',
+    password: 'AgentUser2026!',
+    is_active: 'on',
+  }, '/admin/utilisateurs');
+
+  const afterCreate = await admin.req('/admin/utilisateurs');
+  assert.match(afterCreate.text_, /Ndeye Kouyaté/);
+  assert.match(afterCreate.text_, /\+221 77 555 00 11/);
+
+  // Le nouvel utilisateur peut se connecter
+  const ndeye = client();
+  await ndeye.login('ndeye.kouyate@mandato.demo', 'AgentUser2026!');
+  assert.strictEqual((await ndeye.req('/agent')).status, 200);
+
+  // Récupération de son id via le formulaire généré dans /admin/utilisateurs
+  const m = afterCreate.text_.match(/action="\/admin\/utilisateurs\/(\d+)"(?:(?!<\/form>)[\s\S])*?ndeye\.kouyate@mandato\.demo/);
+  assert.ok(m, 'Formulaire utilisateur introuvable');
+  const userId = m[1];
+
+  // Modification de ses coordonnées et promotion au rôle admin
+  await admin.postForm(`/admin/utilisateurs/${userId}`, {
+    full_name: 'Ndeye Kouyaté-Diouf',
+    email: 'ndeye.diouf@mandato.demo',
+    phone: '+221 78 666 11 22',
+    role: 'admin',
+    new_password: '',
+    is_active: 'on',
+  }, '/admin/utilisateurs');
+
+  const afterEdit = await admin.req('/admin/utilisateurs');
+  assert.match(afterEdit.text_, /Ndeye Kouyaté-Diouf/);
+  assert.match(afterEdit.text_, /ndeye\.diouf@mandato\.demo/);
+  assert.match(afterEdit.text_, /\+221 78 666 11 22/);
+
+  // Connexion avec le nouvel e-mail et accès admin accordé
+  const ndeyeAdmin = client();
+  await ndeyeAdmin.login('ndeye.diouf@mandato.demo', 'AgentUser2026!');
+  assert.strictEqual((await ndeyeAdmin.req('/admin/services')).status, 200);
+});
+
+test('mobile : centre de notifications, API non-lues, notification staff et lecture', async () => {
+  const koffi = client();
+  await koffi.login('koffi.mensah@exemple.com');
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+
+  // Envoi d'un commentaire public par l'admin sur le dossier de Koffi
+  const fiche = await admin.req('/admin/dossiers/REQ-2026-M3XR');
+  assert.strictEqual(fiche.status, 200);
+  await admin.postForm('/admin/dossiers/REQ-2026-M3XR/statut', {
+    to_status: 'EN_COURS_ADMINISTRATION',
+    public_comment: 'Document prêt au greffe, retrait demain.',
+  }, '/admin/dossiers/REQ-2026-M3XR');
+
+  const apiKoffi = await koffi.req('/api/notifications/non-lues');
+  assert.strictEqual(apiKoffi.status, 200);
+  const dataKoffi = JSON.parse(apiKoffi.text_);
+  assert.ok(dataKoffi.count >= 1);
+  assert.strictEqual(dataKoffi.items[0].url, '/dossiers/REQ-2026-M3XR');
+
+  const notifPage = await koffi.req('/notifications');
+  assert.strictEqual(notifPage.status, 200);
+  assert.match(notifPage.text_, /Alertes sur votre téléphone/);
+  assert.match(notifPage.text_, /data-enable-mobile-notif/);
+  assert.match(notifPage.text_, /Document prêt au greffe, retrait demain\./);
+
+  // Marquer une notification comme lue puis tout marquer comme lu
+  await koffi.postForm(`/notifications/${dataKoffi.items[0].id}/lu`, {}, '/notifications');
+  await koffi.postForm('/notifications/tout-lu', {}, '/notifications');
+
+  const apiAfterRead = await koffi.req('/api/notifications/non-lues');
+  const afterData = JSON.parse(apiAfterRead.text_);
+  assert.strictEqual(afterData.count, 0);
 });

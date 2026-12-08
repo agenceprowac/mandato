@@ -190,6 +190,8 @@ async function createRequest(data, files, userId) {
   await notifier.notifyClient(request, 'Demande bien reçue',
     `Bonjour ${data.contact_name}, votre demande « ${service.name} » est enregistrée sous la référence ${reference}. `
     + 'Un conseiller vous contacte sous 24 h ouvrées.');
+  await notifier.notifyStaff(request, 'Nouvelle demande à traiter',
+    `${data.contact_name} a créé la demande « ${service.name} » (${data.urgency === 'EXPRESS' ? 'Express' : 'Standard'}).`);
   return request;
 }
 
@@ -248,6 +250,11 @@ async function assignAgent(request, actor, agentId) {
     await run('INSERT INTO request_timeline (request_id, author_id, from_status, to_status, internal_note) VALUES (?, ?, ?, ?, ?)',
       request.id, actor.id, request.status, request.status, agent ? `Dossier affecté à ${agent.full_name}.` : 'Affectation retirée.');
   });
+  if (agent) {
+    await notifier.notifyStaff(request, 'Mission affectée',
+      `Le dossier ${request.reference} (${request.service_name}) vous a été affecté par ${actor.full_name}.`,
+      { targetUserId: agent.id });
+  }
   return agent;
 }
 
@@ -270,6 +277,8 @@ async function clientUpload(request, user, files, category) {
       await run('UPDATE requests SET updated_at = ? WHERE id = ?', now(), request.id);
     }
   });
+  await notifier.notifyStaff(request, 'Nouvelles pièces déposées',
+    `${user.full_name} a déposé ${files.length} document(s) dans le coffre-fort.`);
 }
 
 async function teamUpload(request, actor, files, category) {
@@ -303,6 +312,10 @@ async function depositMandate(request, user, file) {
       request.id, user.id, request.status, request.status, 'Mandat de représentation signé déposé. Notre équipe le vérifie.');
     await run('UPDATE requests SET updated_at = ? WHERE id = ?', now(), request.id);
   });
+  if (!user.isStaff) {
+    await notifier.notifyStaff(request, 'Mandat signé déposé',
+      `${user.full_name} a déposé le mandat de représentation signé à valider.`);
+  }
 }
 
 async function reviewMandate(request, actor, { decision, reason }) {
@@ -357,6 +370,8 @@ async function acceptInvoice(request, user) {
     await run('INSERT INTO request_timeline (request_id, author_id, from_status, to_status, public_comment) VALUES (?, ?, ?, ?, ?)',
       request.id, user.id, request.status, request.status, `Devis ${inv.number} accepté par le client.`);
   });
+  await notifier.notifyStaff(request, `Devis ${inv.number} accepté`,
+    `${user.full_name} a accepté le devis de ${inv.total_amount} FCFA.`);
 }
 
 /* ------------------------------------------------------------------ */

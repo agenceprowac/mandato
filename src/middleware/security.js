@@ -185,6 +185,9 @@ function rateLimit({ key, max, windowMs, message }) {
     return next();
   };
 }
+function clearRateLimits() {
+  if (process.env.NODE_ENV === 'test') buckets.clear();
+}
 setInterval(() => {
   const t = Date.now();
   for (const [k, b] of buckets) if (b.reset < t) buckets.delete(k);
@@ -211,5 +214,5 @@ function requireRole(...roles) {
 
 module.exports = {
   securityHeaders, sessionMiddleware, startSession, endSession,
-  csrfToken, csrfProtection, verifyCsrf, flashMiddleware, rateLimit, requireAuth, requireRole,
+  csrfToken, csrfProtection, verifyCsrf, flashMiddleware, rateLimit, clearRateLimits, requireAuth, requireRole,
 };

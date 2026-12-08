@@ -308,7 +308,7 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
 /* ================================================================== */
 /* Onglet 4 — Profil & Aide                                            */
 /* ================================================================== */
-function profil({ user, csrfToken, settings }) {
+function profil({ user, csrfToken, settings, unreadCount = 0 }) {
   const site = settings || DEFAULT_SETTINGS;
   return html`
   <div class="page-header page-header--compact"><div class="container">
@@ -332,6 +332,9 @@ function profil({ user, csrfToken, settings }) {
             <a class="btn btn--primary" href="/agent">${c.icon('mapPin')} Mode Agent Terrain</a>
             <a class="btn btn--secondary" href="/admin">${c.icon('users')} Back-office complet</a>
           </div>` : ''}
+          <div class="actions section-sm">
+            <a class="btn btn--secondary" href="/notifications">${c.icon('bell', { size: 20 })} Centre de notifications mobiles${unreadCount ? ` (${unreadCount})` : ''}</a>
+          </div>
         </section>
 
         <section class="card" aria-labelledby="prefs-title">
@@ -398,4 +401,53 @@ function profil({ user, csrfToken, settings }) {
   </div>`;
 }
 
-module.exports = { dashboard, guestDossiers, dossier, profil, pendingActions, documentRows, timelineList, requestDetails, FILE_ACCEPT };
+function notificationsPage({ user, list, csrfToken }) {
+  const unreadCount = list.filter((n) => n.unread).length;
+  return html`
+  <div class="page-header page-header--compact"><div class="container">
+    <div class="toolbar">
+      <div>
+        <h1>Notifications mobiles</h1>
+        <p class="lead">${unreadCount ? `${unreadCount} notification(s) non lue(s)` : 'Toutes vos notifications sont à jour.'}</p>
+      </div>
+      ${unreadCount ? html`<form method="post" action="/notifications/tout-lu">
+        ${c.csrfField(csrfToken)}
+        <button type="submit" class="btn btn--secondary btn--sm">${c.icon('check', { size: 18 })} Tout marquer comme lu</button>
+      </form>` : ''}
+    </div>
+  </div></div>
+  <div class="container section narrow">
+    <section class="card callout--sage" aria-labelledby="mobile-push-title" data-mobile-notif-box>
+      <div class="card__head">
+        <h2 id="mobile-push-title" class="h3">${c.icon('bell')} Alertes sur votre téléphone</h2>
+        <span class="badge badge--neutral badge--sm" data-mobile-notif-status>Vérification…</span>
+      </div>
+      <p class="small">Activez les notifications mobiles pour recevoir une alerte sur votre téléphone dès qu\u2019un dossier change de statut, qu\u2019un devis arrive ou qu\u2019une pièce est attendue${user.isStaff ? ' (ou dès qu\u2019un client dépose une demande)' : ''}.</p>
+      <div class="actions">
+        <button type="button" class="btn btn--primary" data-enable-mobile-notif hidden>${c.icon('bell', { size: 20 })} Activer sur cet appareil</button>
+        <button type="button" class="btn btn--secondary btn--sm" data-test-mobile-notif hidden>${c.icon('send', { size: 18 })} Tester une notification</button>
+      </div>
+      <p class="small muted" data-mobile-notif-hint></p>
+    </section>
+
+    ${list.length ? html`<ul class="notif-list list-plain">
+      ${list.map((n) => html`<li class="card notif-item ${n.unread ? 'notif-item--unread' : ''}">
+        <div class="dossier-card__head">
+          <p class="small muted"><time datetime="${n.created_at}">${format.dateTime(n.created_at)}</time> · ${n.channels.join(', ')}</p>
+          ${n.unread ? html`<span class="badge badge--info badge--sm">Nouveau</span>` : html`<span class="small muted">Lu</span>`}
+        </div>
+        <h2 class="h4">${n.subject}</h2>
+        <p>${n.body}</p>
+        <div class="actions">
+          ${n.request_reference ? html`<a class="btn btn--secondary btn--sm" href="${n.url}">Ouvrir ${n.request_reference}</a>` : ''}
+          ${n.unread ? html`<form method="post" action="/notifications/${n.id}/lu" class="inline-form">
+            ${c.csrfField(csrfToken)}
+            <button type="submit" class="btn btn--ghost btn--sm">${c.icon('check', { size: 18 })} Marquer comme lu</button>
+          </form>` : ''}
+        </div>
+      </li>`)}
+    </ul>` : c.emptyState('Aucune notification pour le moment.')}
+  </div>`;
+}
+
+module.exports = { dashboard, guestDossiers, dossier, profil, notificationsPage, pendingActions, documentRows, timelineList, requestDetails, FILE_ACCEPT };

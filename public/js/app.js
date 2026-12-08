@@ -584,8 +584,157 @@
     }
   }
 
+  /* ------------------------------------------------------------------
+   * 12. Notifications mobiles (badge, toast temps réel & PWA native)
+   * ------------------------------------------------------------------ */
+  function initMobileNotifications() {
+    var authed = document.body && document.body.getAttribute('data-authenticated') === '1';
+    var statusEl = $('[data-mobile-notif-status]');
+    var enableBtn = $('[data-enable-mobile-notif]');
+    var testBtn = $('[data-test-mobile-notif]');
+    var hintEl = $('[data-mobile-notif-hint]');
+    var toastRegion = $('[data-notif-toast-region]');
+
+    function showSystemNotification(title, body, url, tag) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return Promise.resolve(false);
+      var opts = {
+        body: body,
+        icon: '/images/logo-mark.png',
+        badge: '/images/logo-mark.png',
+        tag: tag || 'mandato-alert',
+        data: { url: url || '/notifications' },
+      };
+      if ('serviceWorker' in navigator) {
+        return navigator.serviceWorker.ready.then(function (reg) {
+          if (reg && reg.showNotification) return reg.showNotification(title, opts).then(function () { return true; });
+          new Notification(title, opts);
+          return true;
+        }).catch(function () {
+          try { new Notification(title, opts); return true; } catch (e) { return false; }
+        });
+      }
+      try { new Notification(title, opts); return Promise.resolve(true); } catch (e) { return Promise.resolve(false); }
+    }
+
+    function updateUiStatus() {
+      if (!statusEl) return;
+      if (!('Notification' in window)) {
+        statusEl.textContent = 'Alertes dans l\u2019application uniquement';
+        if (hintEl) hintEl.textContent = 'Votre navigateur ne prend pas en charge les notifications système ; les alertes restent visibles dans le centre de notifications et en haut de l\u2019écran.';
+        return;
+      }
+      var perm = Notification.permission;
+      if (perm === 'granted') {
+        statusEl.className = 'badge badge--success badge--sm';
+        statusEl.textContent = 'Activées sur cet appareil';
+        if (enableBtn) enableBtn.hidden = true;
+        if (testBtn) testBtn.hidden = false;
+        if (hintEl) hintEl.textContent = 'Vous recevrez les alertes directement sur votre téléphone.';
+      } else if (perm === 'denied') {
+        statusEl.className = 'badge badge--warning badge--sm';
+        statusEl.textContent = 'Bloquées dans le navigateur';
+        if (enableBtn) enableBtn.hidden = true;
+        if (testBtn) testBtn.hidden = true;
+        if (hintEl) hintEl.textContent = 'Autorisez les notifications pour ce site dans les réglages de votre navigateur ou téléphone pour recevoir les alertes.';
+      } else {
+        statusEl.className = 'badge badge--info badge--sm';
+        statusEl.textContent = 'Non activées';
+        if (enableBtn) enableBtn.hidden = false;
+        if (testBtn) testBtn.hidden = true;
+        if (hintEl) hintEl.textContent = 'Sur iPhone/iPad, ajoutez d\u2019abord Mandato à l\u2019écran d\u2019accueil via Partager si le bouton n\u2019apparaît pas.';
+      }
+    }
+
+    if (enableBtn) {
+      enableBtn.addEventListener('click', function () {
+        if (!('Notification' in window)) return;
+        Notification.requestPermission().then(function (perm) {
+          updateUiStatus();
+          if (perm === 'granted') {
+            showSystemNotification('Mandato', 'Les notifications mobiles sont maintenant activées.', '/notifications', 'mandato-welcome');
+          }
+        });
+      });
+    }
+    if (testBtn) {
+      testBtn.addEventListener('click', function () {
+        showSystemNotification('Mandato — Test', 'Votre téléphone reçoit bien les alertes de suivi.', '/notifications', 'mandato-test');
+      });
+    }
+    updateUiStatus();
+
+    if (!authed) return;
+
+    function updateBadges(count) {
+      $$('[data-notif-badge]').forEach(function (el) {
+        el.textContent = count > 99 ? '99+' : String(count);
+        el.hidden = count <= 0;
+      });
+    }
+
+    function showToast(item) {
+      if (!toastRegion) return;
+      toastRegion.textContent = '';
+      var box = document.createElement('div');
+      box.className = 'notif-toast';
+      var title = document.createElement('p');
+      title.className = 'notif-toast__title';
+      title.textContent = item.subject;
+      var body = document.createElement('p');
+      body.className = 'notif-toast__body';
+      body.textContent = item.body;
+      var actions = document.createElement('div');
+      actions.className = 'notif-toast__actions';
+      var link = document.createElement('a');
+      link.className = 'btn btn--secondary btn--sm';
+      link.href = item.url || '/notifications';
+      link.textContent = 'Voir';
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn btn--ghost btn--sm';
+      closeBtn.textContent = 'Fermer';
+      closeBtn.addEventListener('click', function () { toastRegion.textContent = ''; });
+      actions.appendChild(link);
+      actions.appendChild(closeBtn);
+      box.appendChild(title);
+      box.appendChild(body);
+      box.appendChild(actions);
+      toastRegion.appendChild(box);
+    }
+
+    var STORAGE_KEY = 'mandato_last_notif_id';
+    function poll() {
+      if (document.hidden || !navigator.onLine) return;
+      fetch('/api/notifications/non-lues', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || typeof data.count !== 'number') return;
+          updateBadges(data.count);
+          if (!data.items || !data.items.length) return;
+          var latest = data.items[0];
+          var lastSeen = 0;
+          try { lastSeen = Number(localStorage.getItem(STORAGE_KEY) || 0); } catch (e) { /* ignoré */ }
+          if (latest.id > lastSeen) {
+            try { localStorage.setItem(STORAGE_KEY, String(latest.id)); } catch (e) { /* ignoré */ }
+            if (lastSeen > 0) {
+              showToast(latest);
+              showSystemNotification(latest.subject, latest.body, latest.url, 'mandato-' + latest.id);
+            }
+          }
+        })
+        .catch(function () { /* silencieux hors ligne */ });
+    }
+
+    poll();
+    window.setInterval(poll, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) poll();
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initNetworkAndPwa();
+    initMobileNotifications();
     initNav();
     initAccordions();
     initServiceFilter();

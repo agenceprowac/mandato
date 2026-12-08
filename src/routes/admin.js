@@ -11,7 +11,8 @@ const views = require('../views/pages/admin');
 const requests = require('../services/requests');
 const settings = require('../services/settings');
 const domain = require('../lib/domain');
-const { str, amount } = require('../lib/validation');
+const { str, amount, bool, isEmail, isPhone, passwordError } = require('../lib/validation');
+const { hashPassword } = require('../lib/security');
 const { requireRole } = require('../middleware/security');
 const { parseUpload } = require('../middleware/upload');
 const { layout } = require('../views/layout');
@@ -151,24 +152,98 @@ router.post('/admin/dossiers/:ref/purge', adminOnly, loadRequest, action(async (
 }));
 
 /* ---------------- Utilisateurs & rôles (admin) ---------------- */
+async function listAllUsers() {
+  return all(`SELECT u.*, (SELECT COUNT(*) FROM requests r WHERE r.user_id = u.id) AS request_count
+              FROM users u ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END, u.full_name`);
+}
+
+function validateUserForm(body, { isNew = false, existing = null, isSelf = false } = {}) {
+  const data = {
+    full_name: body.full_name !== undefined ? str(body.full_name, 120) : (existing ? existing.full_name : ''),
+    email: body.email !== undefined ? str(body.email, 160).toLowerCase() : (existing ? existing.email.toLowerCase() : ''),
+    phone: body.phone !== undefined ? str(body.phone, 25) : (existing ? (existing.phone || '') : ''),
+    role: isSelf && existing ? existing.role : str(body.role, 10),
+    is_active: isSelf && existing ? 1 : bool(body.is_active),
+    password: typeof body.password === 'string' ? body.password : (typeof body.new_password === 'string' ? body.new_password : ''),
+  };
+  const errors = {};
+  if (data.full_name.length < 2) errors.full_name = 'Indiquez le nom complet (2 caractères minimum).';
+  if (!isEmail(data.email)) errors.email = 'Indiquez une adresse e-mail valide.';
+  if (data.phone && !isPhone(data.phone)) errors.phone = 'Numéro de téléphone invalide (8 chiffres minimum).';
+  if (!domain.ROLES[data.role]) errors.role = 'Rôle invalide.';
+  if (isNew || data.password) {
+    const pe = passwordError(data.password);
+    if (pe) errors.password = pe;
+  }
+  return { data, errors };
+}
+
 router.get('/admin/utilisateurs', adminOnly, async (req, res) => {
-  const list = await all(`SELECT u.*, (SELECT COUNT(*) FROM requests r WHERE r.user_id = u.id) AS request_count
-                      FROM users u ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'agent' THEN 1 ELSE 2 END, u.full_name`);
+  const list = await listAllUsers();
   page(req, res, 'Utilisateurs & rôles', views.users({ user: req.user, list, csrfToken: req.csrfToken }), { wide: true });
 });
 
-router.post('/admin/utilisateurs/:id', adminOnly, async (req, res) => {
-  const id = Number(req.params.id) || 0;
-  const role = str(req.body.role, 10);
-  if (id === req.user.id) req.flash('error', 'Vous ne pouvez pas modifier votre propre rôle.');
-  else if (!domain.ROLES[role]) req.flash('error', 'Rôle invalide.');
-  else {
-    const active = req.body.is_active === 'on' ? 1 : 0;
-    await run('UPDATE users SET role = ?, is_active = ? WHERE id = ?', role, active, id);
-    if (!active) await run('DELETE FROM sessions WHERE user_id = ?', id);
-    req.flash('success', 'Utilisateur mis à jour.');
+router.post('/admin/utilisateurs', adminOnly, async (req, res) => {
+  const { data, errors } = validateUserForm(req.body, { isNew: true });
+  if (!errors.email && await one('SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)', data.email)) {
+    errors.email = 'Un compte existe déjà avec cette adresse e-mail.';
   }
-  res.redirect(303, '/admin/utilisateurs');
+  if (Object.keys(errors).length) {
+    const list = await listAllUsers();
+    res.status(422);
+    const { password, ...safeValues } = data;
+    void password;
+    return page(req, res, 'Erreur — Utilisateurs & rôles', views.users({
+      user: req.user, list, csrfToken: req.csrfToken, createValues: safeValues, createErrors: errors, openCreate: true,
+    }), { wide: true });
+  }
+  await run(
+    'INSERT INTO users (email, password_hash, full_name, phone, role, is_active) VALUES (?, ?, ?, ?, ?, ?)',
+    data.email, hashPassword(data.password), data.full_name, data.phone || null, data.role, data.is_active ? 1 : 0,
+  );
+  req.flash('success', `Utilisateur « ${data.full_name} » (${domain.ROLES[data.role]}) créé.`);
+  return res.redirect(303, '/admin/utilisateurs');
+});
+
+router.post('/admin/utilisateurs/:id', adminOnly, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  const existing = id ? await one('SELECT * FROM users WHERE id = ?', id) : null;
+  if (!existing) {
+    req.flash('error', 'Utilisateur introuvable.');
+    return res.redirect(303, '/admin/utilisateurs');
+  }
+  const isSelf = id === req.user.id;
+  if (isSelf && req.body.role && str(req.body.role, 10) !== existing.role) {
+    req.flash('error', 'Vous ne pouvez pas modifier votre propre rôle.');
+    return res.redirect(303, '/admin/utilisateurs');
+  }
+  const { data, errors } = validateUserForm(req.body, { isNew: false, existing, isSelf });
+  if (!errors.email && await one('SELECT 1 FROM users WHERE LOWER(email) = LOWER(?) AND id <> ?', data.email, id)) {
+    errors.email = 'Cette adresse e-mail est déjà utilisée par un autre compte.';
+  }
+  if (Object.keys(errors).length) {
+    const list = await listAllUsers();
+    res.status(422);
+    const { password, ...safeValues } = data;
+    void password;
+    return page(req, res, 'Erreur — Utilisateurs & rôles', views.users({
+      user: req.user, list, csrfToken: req.csrfToken, editId: id, editValues: safeValues, editErrors: errors,
+    }), { wide: true });
+  }
+  if (data.password) {
+    await run(
+      'UPDATE users SET full_name = ?, email = ?, phone = ?, role = ?, is_active = ?, password_hash = ? WHERE id = ?',
+      data.full_name, data.email, data.phone || null, data.role, data.is_active ? 1 : 0, hashPassword(data.password), id,
+    );
+  } else {
+    await run(
+      'UPDATE users SET full_name = ?, email = ?, phone = ?, role = ?, is_active = ? WHERE id = ?',
+      data.full_name, data.email, data.phone || null, data.role, data.is_active ? 1 : 0, id,
+    );
+  }
+  if (!data.is_active) await run('DELETE FROM sessions WHERE user_id = ?', id);
+  req.flash('success', `Coordonnées et rôle de « ${data.full_name} » enregistrés.`);
+  return res.redirect(303, '/admin/utilisateurs');
 });
 
 /* ---------------- Services souhaités, frais & pièces requises (admin) ---------------- */

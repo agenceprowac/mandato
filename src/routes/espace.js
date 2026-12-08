@@ -8,6 +8,7 @@ const { all, one, run } = require('../db/database');
 const { page } = require('./public');
 const views = require('../views/pages/espace');
 const requests = require('../services/requests');
+const notifier = require('../services/notifier');
 const domain = require('../lib/domain');
 const { buildMandatePdf } = require('../lib/mandate');
 const { readDecrypted } = require('../lib/storage');
@@ -145,7 +146,46 @@ router.post('/mon-espace/dossiers/:ref/devis/accepter', clientOnly, loadOwnReque
 /* Onglet 4 — Profil & Aide                                            */
 /* ------------------------------------------------------------------ */
 router.get('/profil', (req, res) => {
-  page(req, res, 'Profil & aide', views.profil({ user: req.user, csrfToken: req.csrfToken, settings: res.locals.settings }));
+  page(req, res, 'Profil & aide', views.profil({ user: req.user, csrfToken: req.csrfToken, settings: res.locals.settings, unreadCount: res.locals.unreadNotifications || 0 }));
+});
+
+/* ------------------------------------------------------------------ */
+/* Centre de notifications mobiles & API temps réel                    */
+/* ------------------------------------------------------------------ */
+router.get('/notifications', requireAuth, async (req, res) => {
+  const list = await notifier.listForUser(req.user, { limit: 40 });
+  page(req, res, 'Notifications mobiles', views.notificationsPage({ user: req.user, list, csrfToken: req.csrfToken }));
+});
+
+router.post('/notifications/:id/lu', requireAuth, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  await notifier.markAsRead(id, req.user.id);
+  const nextUrl = str(req.body.redirect_to, 160);
+  if (nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//')) {
+    return res.redirect(303, nextUrl);
+  }
+  return res.redirect(303, '/notifications');
+});
+
+router.post('/notifications/tout-lu', requireAuth, async (req, res) => {
+  await notifier.markAllRead(req.user.id);
+  req.flash('success', 'Toutes vos notifications sont marquées comme lues.');
+  return res.redirect(303, '/notifications');
+});
+
+router.get('/api/notifications/non-lues', requireAuth, async (req, res) => {
+  const unread = await notifier.listForUser(req.user, { limit: 15, unreadOnly: true });
+  res.setHeader('Cache-Control', 'no-store, private');
+  return res.json({
+    count: unread.length,
+    items: unread.map((n) => ({
+      id: n.id,
+      subject: n.subject,
+      body: n.body,
+      url: n.url,
+      created_at: n.created_at,
+    })),
+  });
 });
 
 router.post('/profil/preferences', requireAuth, async (req, res) => {

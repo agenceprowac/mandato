@@ -10,6 +10,7 @@ const config = require('./src/config');
 const { migrate, one } = require('./src/db/database');
 const security = require('./src/middleware/security');
 const { getSiteSettings } = require('./src/services/settings');
+const notifier = require('./src/services/notifier');
 const { layout } = require('./src/views/layout');
 const { errorPage } = require('./src/views/pages/public');
 
@@ -58,8 +59,13 @@ app.use(security.sessionMiddleware);
 app.use(security.csrfToken);
 app.use(security.flashMiddleware);
 app.use(security.csrfProtection);
-app.use((req, res, next) => {
-  if (req.user) res.setHeader('Cache-Control', 'no-store, private');
+app.use(async (req, res, next) => {
+  if (req.user) {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.locals.unreadNotifications = await notifier.countUnreadForUser(req.user);
+  } else {
+    res.locals.unreadNotifications = 0;
+  }
   next();
 });
 

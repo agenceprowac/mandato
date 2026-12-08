@@ -50,11 +50,13 @@ function action(handler) {
 
 router.get('/agent', staff, async (req, res) => {
   const filter = str(req.query.filtre, 20);
-  let items = await requests.listForStaff(req.user, {});
-  if (filter === 'terminees') items = items.filter((r) => ['CLOTUREE', 'ANNULEE'].includes(r.status));
-  else if (filter === 'collecte') items = items.filter((r) => !['CLOTUREE', 'ANNULEE'].includes(r.status) && (r.delivery_mode === 'COLLECTE' || r.needs_home_collection));
-  else items = items.filter((r) => !['CLOTUREE', 'ANNULEE'].includes(r.status));
-  page(req, res, 'Mode Agent Terrain', views.agentDashboard({ user: req.user, items, filter }), { wide: true });
+  const allItems = await requests.listForStaff(req.user, {});
+  const activeItems = allItems.filter((r) => !['CLOTUREE', 'ANNULEE'].includes(r.status));
+  const collecteItems = activeItems.filter((r) => r.delivery_mode === 'COLLECTE' || r.needs_home_collection);
+  const doneItems = allItems.filter((r) => ['CLOTUREE', 'ANNULEE'].includes(r.status));
+  const counts = { active: activeItems.length, collecte: collecteItems.length, terminees: doneItems.length };
+  const items = filter === 'terminees' ? doneItems : filter === 'collecte' ? collecteItems : activeItems;
+  page(req, res, 'Mode Agent Terrain', views.agentDashboard({ user: req.user, items, filter, counts }), { wide: true });
 });
 
 router.get('/admin', staff, async (req, res) => {

@@ -38,11 +38,11 @@ function mapUrlFor(r) {
 /* ================================================================== */
 /* Mode Agent Terrain Mobile (/agent)                                  */
 /* ================================================================== */
-function agentDashboard({ user, items, filter = '' }) {
+function agentDashboard({ user, items, filter = '', counts = null }) {
   const filters = [
-    { key: '', label: 'Actives' },
-    { key: 'collecte', label: 'Collectes / terrain' },
-    { key: 'terminees', label: 'Terminées' },
+    { key: '', label: counts ? `Actives (${counts.active})` : 'Actives' },
+    { key: 'collecte', label: counts ? `Collectes / terrain (${counts.collecte})` : 'Collectes / terrain' },
+    { key: 'terminees', label: counts ? `Terminées (${counts.terminees})` : 'Terminées' },
   ];
   return html`
   <div class="page-header page-header--compact"><div class="container container--wide">
@@ -55,18 +55,19 @@ function agentDashboard({ user, items, filter = '' }) {
         ${filters.map((f) => html`<li><a class="chip" href="/agent${f.key ? `?filtre=${f.key}` : ''}"${filter === f.key ? raw(' aria-current="true"') : ''}>${f.label}</a></li>`)}
       </ul>
     </nav>
-    <p class="small muted" role="status">${items.length} mission(s)</p>
+    <p class="small muted" role="status">${items.length} mission(s)${filter === 'collecte' ? ' — affiche uniquement les dossiers avec collecte à domicile (voir « Actives » pour toutes les demandes).' : ''}</p>
 
     ${items.length ? html`<ul class="dossier-list list-plain">
       ${items.map((r) => {
         const address = r.collection_address || r.target_administration;
+        const isCollecte = r.delivery_mode === 'COLLECTE' || r.needs_home_collection;
         return html`<li class="dossier-card ${r.urgency === 'EXPRESS' ? 'dossier-card--action' : ''}">
           <article aria-labelledby="mission-${r.id}">
             <div class="dossier-card__head">
               <div>
-                <p class="dossier-card__ref">${r.reference} ${r.urgency === 'EXPRESS' ? html`<span class="badge badge--danger badge--sm">Express</span>` : ''} ${accessIcons(r)}</p>
+                <p class="dossier-card__ref">${r.reference} ${r.urgency === 'EXPRESS' ? html`<span class="badge badge--danger badge--sm">Express</span>` : ''} <span class="badge badge--neutral badge--sm">${isCollecte ? 'Collecte' : 'En ligne'}</span> ${accessIcons(r)}</p>
                 <h2 id="mission-${r.id}" class="dossier-card__title">${r.service_name}</h2>
-                <p class="small"><strong>${r.beneficiary_name}</strong>${r.beneficiary_type === 'PROCHE' ? ` (aidant : ${r.contact_name})` : ''}</p>
+                <p class="small"><strong>${r.beneficiary_name}</strong>${r.beneficiary_type === 'PROCHE' ? ` (aidant : ${r.contact_name})` : ''}${r.agent_name ? ` · Agent : ${r.agent_name}` : ' · Non affecté'}</p>
               </div>
               ${c.statusBadge(r.status)}
             </div>

@@ -175,7 +175,7 @@ function demandeForm({ services, values = {}, errors = {}, user, csrfToken, uplo
         <div class="conditional" data-show-when="delivery_mode=UPLOAD">
           <div class="upload-zone field ${errors.files ? 'field--error' : ''}" data-field="files" id="f-files">
             <p class="upload-zone__title">${c.icon('lock')} Envoi sécurisé et chiffré</p>
-            <p class="hint" id="f-files-hint">Sur mobile, touchez le champ pour prendre une photo ou choisir un fichier (PDF, JPG, PNG, WEBP — 10 Mo max par fichier).</p>
+            <p class="hint" id="f-files-hint">Sur mobile, touchez le champ pour prendre une photo ou choisir un fichier (PDF, JPG, PNG, WEBP — photos optimisées automatiquement, 3,8 Mo max au total par envoi).</p>
             <p class="field-error" id="f-files-error"${errors.files ? '' : raw(' hidden')}>${c.icon('alert', { size: 18 })}<span>${errors.files || ''}</span></p>
             <div class="field">
               <label class="label" for="f-piece_identite">Pièce d\u2019identité du bénéficiaire <span class="optional">(1 à 2 photos ou PDF, recto/verso)</span></label>

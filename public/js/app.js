@@ -197,12 +197,23 @@
     }
     if (el.type === 'file') {
       var max = Number(el.getAttribute('data-max-files') || 99);
+      var maxTotal = 3.8 * 1024 * 1024;
       if (el.files && el.files.length > max) return 'Vous pouvez sélectionner au maximum ' + max + ' fichier(s) ici.';
+      var fieldSum = 0;
       if (el.files) {
         for (var i = 0; i < el.files.length; i += 1) {
-          if (el.files[i].size > 10 * 1024 * 1024) return 'Le fichier « ' + el.files[i].name + ' » dépasse 10 Mo.';
+          fieldSum += el.files[i].size;
           if (!/\.(pdf|jpe?g|png|webp)$/i.test(el.files[i].name)) return 'Le fichier « ' + el.files[i].name + ' » n\u2019est pas au bon format (PDF, JPG, PNG, WEBP).';
         }
+      }
+      if (fieldSum > maxTotal) return 'Le volume total de ces fichiers (' + humanSize(fieldSum) + ') dépasse la limite d\u2019envoi de 3,8 Mo. Compressez vos PDF ou utilisez la collecte à domicile.';
+      if (form) {
+        var totalAll = $$('input[type="file"]', form).reduce(function (sum, inp) {
+          if (!isVisible(inp) || !inp.files) return sum;
+          for (var j = 0; j < inp.files.length; j += 1) sum += inp.files[j].size;
+          return sum;
+        }, 0);
+        if (totalAll > maxTotal) return 'L\u2019ensemble des fichiers sélectionnés (' + humanSize(totalAll) + ') dépasse 3,8 Mo par envoi. Retirez un fichier ou choisissez la collecte physique.';
       }
       return required && (!el.files || !el.files.length) ? 'Sélectionnez un fichier.' : '';
     }
@@ -342,23 +353,106 @@
   }
 
   /* ------------------------------------------------------------------
-   * 9. Liste des fichiers sélectionnés
+   * 9. Liste des fichiers sélectionnés & compression photo mobile
    * ------------------------------------------------------------------ */
   function humanSize(b) { return b < 1024 * 1024 ? Math.round(b / 1024) + ' Ko' : (b / 1048576).toFixed(1).replace('.', ',') + ' Mo'; }
+
+  function compressImageFile(file) {
+    if (!file || !/^image\/(jpeg|jpg|png|webp|heic|heif)$/i.test(file.type || '')) return Promise.resolve(file);
+    if (file.size <= 550 * 1024 && /\.(jpe?g|png|webp)$/i.test(file.name)) return Promise.resolve(file);
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var objectUrl = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(objectUrl);
+        try {
+          var maxDim = 1600;
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(file); return; }
+          var ratio = Math.min(1, maxDim / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * ratio));
+          var ch = Math.max(1, Math.round(h * ratio));
+          var canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          canvas.toBlob(function (blob) {
+            if (!blob || (blob.size >= file.size && /\.(jpe?g|png|webp)$/i.test(file.name))) {
+              resolve(file);
+              return;
+            }
+            var jpgName = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg';
+            try {
+              resolve(new File([blob], jpgName, { type: 'image/jpeg', lastModified: Date.now() }));
+            } catch (err) {
+              resolve(file);
+            }
+          }, 'image/jpeg', 0.82);
+        } catch (err) {
+          resolve(file);
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  }
+
+  function renderFileInputState(input, list) {
+    if (!list) return;
+    list.textContent = '';
+    var err = fieldError(input, input.form);
+    showError(input, err);
+    Array.prototype.forEach.call(input.files, function (f) {
+      var li = document.createElement('li');
+      var bad = f.size > 3.8 * 1024 * 1024 || !/\.(pdf|jpe?g|png|webp)$/i.test(f.name);
+      li.className = bad ? 'is-error' : '';
+      li.textContent = (bad ? '✗ ' : '✓ ') + f.name + ' (' + humanSize(f.size) + ')' + (bad ? ' — non accepté' : ' — prêt à être envoyé');
+      list.appendChild(li);
+    });
+  }
+
   function initFileInputs() {
     $$('[data-file-input]').forEach(function (input) {
       var list = input.parentElement.querySelector('[data-file-list]');
       input.addEventListener('change', function () {
-        if (!list) return;
-        list.textContent = '';
-        var err = fieldError(input, input.form);
-        showError(input, err);
-        Array.prototype.forEach.call(input.files, function (f) {
-          var li = document.createElement('li');
-          var bad = f.size > 10 * 1024 * 1024 || !/\.(pdf|jpe?g|png|webp)$/i.test(f.name);
-          li.className = bad ? 'is-error' : '';
-          li.textContent = (bad ? '✗ ' : '✓ ') + f.name + ' (' + humanSize(f.size) + ')' + (bad ? ' — non accepté' : ' — prêt à être envoyé');
-          list.appendChild(li);
+        var rawFiles = Array.prototype.slice.call(input.files || []);
+        if (!rawFiles.length) {
+          renderFileInputState(input, list);
+          return;
+        }
+        var form = input.form;
+        if (list) {
+          list.textContent = '';
+          var waitLi = document.createElement('li');
+          waitLi.textContent = 'Optimisation des photos en cours…';
+          list.appendChild(waitLi);
+        }
+        if (form) form.dataset.optimizing = String((Number(form.dataset.optimizing || 0)) + 1);
+        Promise.all(rawFiles.map(compressImageFile)).then(function (optimized) {
+          if (typeof DataTransfer !== 'undefined') {
+            var dt = new DataTransfer();
+            optimized.forEach(function (f) { dt.items.add(f); });
+            input.files = dt.files;
+          }
+        }).finally(function () {
+          if (form) {
+            var left = Math.max(0, Number(form.dataset.optimizing || 1) - 1);
+            if (left === 0) delete form.dataset.optimizing;
+            else form.dataset.optimizing = String(left);
+          }
+          renderFileInputState(input, list);
+          if (form) {
+            $$('[data-file-input]', form).forEach(function (other) {
+              if (other !== input && other.files && other.files.length) showError(other, fieldError(other, form));
+            });
+          }
         });
       });
     });
@@ -485,6 +579,11 @@
     });
 
     form.addEventListener('submit', function (e) {
+      if (form.dataset.optimizing) {
+        e.preventDefault();
+        live.textContent = 'Optimisation des photos en cours, patientez une seconde avant d\u2019envoyer.';
+        return;
+      }
       for (var s = 1; s <= 4; s += 1) {
         var invalid = validateScope(panels[s - 1], form);
         if (invalid.length) {

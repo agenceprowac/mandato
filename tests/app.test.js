@@ -492,3 +492,18 @@ test('mobile : centre de notifications, API non-lues, notification staff et lect
   const afterData = JSON.parse(apiAfterRead.text_);
   assert.strictEqual(afterData.count, 0);
 });
+
+test('PostgreSQL preparePgRunSql : pas de RETURNING id sur site_settings et sessions, et compteurs /agent', async () => {
+  const { preparePgRunSql } = require('../src/db/database');
+  assert.ok(!/RETURNING id/i.test(preparePgRunSql('INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')));
+  assert.ok(!/RETURNING id/i.test(preparePgRunSql('INSERT INTO sessions (token_hash, user_id, csrf_token, expires_at) VALUES (?, ?, ?, ?)')));
+  assert.match(preparePgRunSql('INSERT INTO requests (reference) VALUES (?)'), /RETURNING id$/);
+
+  const agent = client();
+  await agent.login('agent@mandato.demo');
+  const agentView = await agent.req('/agent');
+  assert.strictEqual(agentView.status, 200);
+  assert.match(agentView.text_, /Actives \(\d+\)/);
+  assert.match(agentView.text_, /Collectes \/ terrain \(\d+\)/);
+  assert.match(agentView.text_, /Terminées \(\d+\)/);
+});

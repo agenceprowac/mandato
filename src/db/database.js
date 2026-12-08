@@ -144,6 +144,39 @@ function parsePostgresConnection(rawUrl, useSsl = true) {
   };
 }
 
+/** Remplace les `?` SQLite par `$1, $2...` sans toucher aux littéraux `'...'`. */
+function toPgSql(sql) {
+  let out = '';
+  let idx = 0;
+  let inQuote = false;
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    if (ch === "'") {
+      out += ch;
+      if (inQuote && sql[i + 1] === "'") { out += "'"; i += 1; }
+      else inQuote = !inQuote;
+    } else if (!inQuote && ch === '?') {
+      idx += 1;
+      out += `$${idx}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** Prépare une requête INSERT/UPDATE/DELETE pour PostgreSQL (sans `RETURNING id` pour les tables sans colonne `id`). */
+function preparePgRunSql(sql) {
+  let pgSql = toPgSql(sql).trim();
+  const isInsert = /^insert\s+into\s+/i.test(pgSql);
+  const hasReturning = /\breturning\b/i.test(pgSql);
+  const noIdTable = /^insert\s+into\s+(sessions|site_settings)\b/i.test(pgSql);
+  if (isInsert && !hasReturning && !noIdTable) {
+    pgSql = `${pgSql.replace(/;$/, '')} RETURNING id`;
+  }
+  return pgSql;
+}
+
 /* ================================================================== */
 /* Implémentation PostgreSQL (Supabase)                                */
 /* ================================================================== */
@@ -173,27 +206,6 @@ function createPostgresAdapter() {
 
   const txContext = new AsyncLocalStorage();
 
-  /** Remplace les `?` SQLite par `$1, $2...` sans toucher aux littéraux `'...'`. */
-  function toPgSql(sql) {
-    let out = '';
-    let idx = 0;
-    let inQuote = false;
-    for (let i = 0; i < sql.length; i += 1) {
-      const ch = sql[i];
-      if (ch === "'") {
-        out += ch;
-        if (inQuote && sql[i + 1] === "'") { out += "'"; i += 1; }
-        else inQuote = !inQuote;
-      } else if (!inQuote && ch === '?') {
-        idx += 1;
-        out += `$${idx}`;
-      } else {
-        out += ch;
-      }
-    }
-    return out;
-  }
-
   function executor() {
     const store = txContext.getStore();
     return store ? store.client : getPool();
@@ -218,13 +230,7 @@ function createPostgresAdapter() {
   }
 
   async function run(sql, ...params) {
-    let pgSql = toPgSql(sql).trim();
-    const isInsert = /^insert\s+into\s+/i.test(pgSql);
-    const hasReturning = /\breturning\b/i.test(pgSql);
-    const isSessions = /^insert\s+into\s+sessions\b/i.test(pgSql);
-    if (isInsert && !hasReturning && !isSessions) {
-      pgSql = `${pgSql.replace(/;$/, '')} RETURNING id`;
-    }
+    const pgSql = preparePgRunSql(sql);
     const res = await executor().query(pgSql, normalize(params));
     return {
       changes: res.rowCount || 0,
@@ -373,4 +379,4 @@ function createSqliteAdapter() {
 }
 
 const adapter = config.usePostgres ? createPostgresAdapter() : createSqliteAdapter();
-module.exports = { ...adapter, parsePostgresConnection };
+module.exports = { ...adapter, parsePostgresConnection, preparePgRunSql };

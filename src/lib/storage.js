@@ -42,6 +42,17 @@ function sanitizeFilename(name) {
   return (cleaned || 'document').slice(0, 120);
 }
 
+let bucketReady = false;
+/** Crée le bucket privé Supabase s'il n'existe pas encore (sans erreur s'il existe déjà). */
+async function ensureBucket() {
+  if (!config.useSupabaseStorage || bucketReady) return;
+  const { error } = await getSupabase().storage.createBucket(config.supabaseBucket, { public: false });
+  if (error && !/already exists|duplicate/i.test(error.message || '')) {
+    throw new Error(`Bucket Supabase inaccessible (${config.supabaseBucket}) : ${error.message}`);
+  }
+  bucketReady = true;
+}
+
 /**
  * Chiffre et stocke un buffer.
  * @returns {Promise<{storageKey, iv, authTag, sha256, size}>}
@@ -54,6 +65,7 @@ async function storeEncrypted(buffer) {
   const storageKey = `${crypto.randomUUID()}.bin`;
 
   if (config.useSupabaseStorage) {
+    await ensureBucket();
     const { error } = await getSupabase().storage
       .from(config.supabaseBucket)
       .upload(storageKey, encrypted, { contentType: 'application/octet-stream', upsert: false });

@@ -6,12 +6,13 @@
  */
 'use strict';
 
-const CACHE_NAME = 'mandato-static-v1';
+const CACHE_NAME = 'mandato-static-v2';
 const STATIC_ASSETS = [
   '/css/app.css',
   '/js/prefs.js',
   '/js/app.js',
-  '/favicon.svg',
+  '/images/logo-mark.png',
+  '/images/logo-mandato.jpg',
   '/manifest.webmanifest',
   '/hors-ligne',
 ];

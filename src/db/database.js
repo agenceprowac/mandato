@@ -33,8 +33,18 @@ function createPostgresAdapter() {
   // Convertit les BIGINT (ex. COUNT(*)) en nombres JavaScript comme en SQLite
   types.setTypeParser(20, (v) => Number(v));
 
+  let connStr = config.databaseUrl;
+  if (config.databaseSsl) {
+    // Évite que ?sslmode=require dans l'URI n'écrase rejectUnauthorized: false sous pg >= 8.13
+    try {
+      const u = new URL(connStr);
+      u.searchParams.delete('sslmode');
+      connStr = u.toString();
+    } catch { /* conserve la chaîne brute si non analysable */ }
+  }
+
   const pool = new Pool({
-    connectionString: config.databaseUrl,
+    connectionString: connStr,
     ssl: config.databaseSsl ? { rejectUnauthorized: false } : false,
     max: config.isVercel ? 5 : 10,
     idleTimeoutMillis: 20_000,
@@ -69,8 +79,10 @@ function createPostgresAdapter() {
   }
 
   async function migrate() {
-    const sql = fs.readFileSync(path.join(__dirname, 'schema.pg.sql'), 'utf8');
-    await pool.query(sql);
+    const statements = require('./schema.pg');
+    for (const stmt of statements) {
+      await pool.query(stmt);
+    }
   }
 
   async function one(sql, ...params) {

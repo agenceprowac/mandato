@@ -23,6 +23,7 @@ function ensureReady() {
         console.log('Base vide : données de démonstration chargées.');
       }
     })().catch((err) => {
+      console.error('[ensureReady] Échec initialisation :', err);
       readyPromise = null;
       throw err;
     });
@@ -39,6 +40,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: config.isProduction ? '7d' : 0,
   setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
 }));
+
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/images/logo-mark.png'));
 
 // --- Initialisation base (sans bloquer les fichiers statiques)
 app.use(async (req, res, next) => {

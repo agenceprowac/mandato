@@ -77,7 +77,8 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="${config.appName}">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/images/logo-mark.png" type="image/png">
+  <link rel="apple-touch-icon" href="/images/logo-mark.png">
   <link rel="stylesheet" href="/css/app.css">
   <script src="/js/prefs.js"></script>
   <script src="/js/app.js" defer></script>
@@ -94,8 +95,8 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
   <header class="site-header">
     <div class="container container--header site-header__inner">
       <a class="brand" href="/" aria-label="${config.appName}, retour à l\u2019accueil">
-        <span class="brand__logo" aria-hidden="true">${icon('shield', { size: 28 })}</span>
-        <span class="brand__text"><span class="brand__name">${config.appName}</span><span class="brand__tagline">Vos démarches, en confiance</span></span>
+        <img class="brand__img" src="/images/logo-mark.png" alt="" width="44" height="44">
+        <span class="brand__text"><span class="brand__name">${config.appName}</span><span class="brand__tagline">Conciergerie administrative</span></span>
       </a>
       <div class="header-mobile-actions">
         ${user && user.isStaff ? html`<a class="btn btn--ghost btn--sm" href="/agent" aria-label="Mode agent terrain">${icon('mapPin', { size: 20 })} Agent</a>` : ''}

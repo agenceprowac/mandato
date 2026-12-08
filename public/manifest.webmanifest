@@ -11,10 +11,15 @@
   "background_color": "#ffffff",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/images/logo-mark.png",
+      "sizes": "256x256",
+      "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/images/logo-mandato.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg"
     }
   ],
   "shortcuts": [

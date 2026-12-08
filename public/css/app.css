@@ -121,7 +121,7 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 5.5rem; }
 .site-header { background: var(--white); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .site-header__inner { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding-top: .5rem; padding-bottom: .5rem; }
 .brand { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; color: var(--blue-900); min-height: var(--tap); flex-shrink: 0; }
-.brand__logo { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--blue-900); color: #fff; flex-shrink: 0; }
+.brand__img { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #faf9f6; border: 1px solid var(--line); flex-shrink: 0; }
 .brand__text { display: flex; flex-direction: column; line-height: 1.1; }
 .brand__name { font-weight: 800; font-size: 1.25rem; white-space: nowrap; }
 .brand__tagline { font-size: .875rem; color: var(--ink-soft); white-space: nowrap; }

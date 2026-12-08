@@ -15,7 +15,8 @@ const isProduction = process.env.NODE_ENV === 'production';
 const isVercel = Boolean(process.env.VERCEL);
 
 const databaseUrl = process.env.DATABASE_URL || '';
-const supabaseUrl = process.env.SUPABASE_URL || '';
+const rawSupabaseUrl = process.env.SUPABASE_URL || '';
+const supabaseUrl = rawSupabaseUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '';
 const supabaseBucket = process.env.SUPABASE_STORAGE_BUCKET || 'mandato-vault';
 

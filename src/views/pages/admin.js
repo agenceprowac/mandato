@@ -20,11 +20,11 @@ function accessIcons(r) {
 function adminNav(user, current) {
   return html`<nav class="admin-nav" aria-label="Back-office">
     <ul class="list-plain">
-      <li><a href="/agent"${current === 'agent' ? raw(' aria-current="page"') : ''}>Missions terrain</a></li>
-      <li><a href="/admin"${current === 'dossiers' ? raw(' aria-current="page"') : ''}>Tous les dossiers</a></li>
-      ${user.role === 'admin' ? html`<li><a href="/admin/services"${current === 'services' ? raw(' aria-current="page"') : ''}>Services & tarifs</a></li>` : ''}
-      ${user.role === 'admin' ? html`<li><a href="/admin/parametres"${current === 'parametres' ? raw(' aria-current="page"') : ''}>Paramètres & assistance</a></li>` : ''}
-      ${user.role === 'admin' ? html`<li><a href="/admin/utilisateurs"${current === 'users' ? raw(' aria-current="page"') : ''}>Utilisateurs & rôles</a></li>` : ''}
+      <li><a href="/agent"${current === 'agent' ? raw(' aria-current="page"') : ''}>${c.icon('mapPin', { size: 18 })}<span>Missions<span class="mobile-sr-only"> terrain</span></span></a></li>
+      <li><a href="/admin"${current === 'dossiers' ? raw(' aria-current="page"') : ''}>${c.icon('folder', { size: 18 })}<span><span class="mobile-sr-only">Tous les </span>Dossiers</span></a></li>
+      ${user.role === 'admin' ? html`<li><a href="/admin/services"${current === 'services' ? raw(' aria-current="page"') : ''}>${c.icon('grid', { size: 18 })}<span>Services<span class="mobile-sr-only"> & tarifs</span></span></a></li>` : ''}
+      ${user.role === 'admin' ? html`<li><a href="/admin/parametres"${current === 'parametres' ? raw(' aria-current="page"') : ''}>${c.icon('settings', { size: 18 })}<span>Paramètres<span class="mobile-sr-only"> & assistance</span></span></a></li>` : ''}
+      ${user.role === 'admin' ? html`<li><a href="/admin/utilisateurs"${current === 'users' ? raw(' aria-current="page"') : ''}>${c.icon('users', { size: 18 })}<span>Utilisateurs<span class="mobile-sr-only"> & rôles</span></span></a></li>` : ''}
     </ul>
     <p class="small muted">Connecté en tant que <strong>${user.full_name}</strong> (${domain.ROLES[user.role]})</p>
   </nav>`;
@@ -73,10 +73,10 @@ function agentDashboard({ user, items, filter = '', counts = null }) {
             </div>
             <p class="mission-address">${c.icon('mapPin', { size: 18 })} <span>${address}${r.collection_date ? ` · ${format.date(r.collection_date)} (${domain.COLLECTION_SLOTS[r.collection_slot] || ''})` : ''}</span></p>
             ${r.accessibility_notes ? html`<p class="small callout callout--sage">${r.accessibility_notes}</p>` : ''}
-            <div class="mission-actions">
-              <a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })} Appeler</a>
-              <a class="btn btn--secondary btn--sm" href="${mapUrlFor(r)}" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire vers ${address}">${c.icon('mapPin', { size: 18 })} Itinéraire</a>
-              <a class="btn btn--primary btn--sm" href="/agent/dossiers/${r.reference}">Traiter le dossier</a>
+            <div class="mission-actions mission-actions--compact">
+              <a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" title="Appeler ${r.contact_name}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })}<span class="mobile-sr-only"> Appeler</span></a>
+              <a class="btn btn--secondary btn--sm" href="${mapUrlFor(r)}" target="_blank" rel="noopener noreferrer" title="Itinéraire vers ${address}" aria-label="Itinéraire vers ${address}">${c.icon('mapPin', { size: 18 })}<span class="mobile-sr-only"> Itinéraire</span></a>
+              <a class="btn btn--primary btn--sm mission-actions__main" href="/agent/dossiers/${r.reference}">${c.icon('edit', { size: 18 })}<span>Traiter<span class="mobile-sr-only"> le dossier</span></span></a>
             </div>
           </article>
         </li>`;
@@ -116,15 +116,15 @@ function dashboard({ user, items, filters, counts, agents, view }) {
       ${c.select({ name: 'accessibility', label: 'Accessibilité', value: filters.accessibility, placeholder: 'Tous les dossiers', options: [{ value: '1', label: 'Avec besoins spécifiques' }] })}
       <div class="filter-bar__actions">
         <button type="submit" class="btn btn--primary">${c.icon('search', { size: 20 })} Filtrer</button>
-        <a class="btn btn--link" href="/admin?vue=${view}">Réinitialiser</a>
+        <a class="btn btn--ghost btn--sm" href="/admin?vue=${view}" title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres">${c.icon('x', { size: 18 })}<span class="mobile-sr-only"> Réinitialiser</span></a>
       </div>
     </form>
 
     <div class="toolbar">
       <p role="status" class="toolbar__title">${items.length} dossier(s)</p>
       <div class="segmented" role="group" aria-label="Mode d\u2019affichage">
-        <a class="segmented__btn" href="/admin${qs({ vue: 'liste' })}"${view === 'liste' ? raw(' aria-current="true"') : ''}>Liste</a>
-        <a class="segmented__btn" href="/admin${qs({ vue: 'kanban' })}"${view === 'kanban' ? raw(' aria-current="true"') : ''}>Kanban</a>
+        <a class="segmented__btn" href="/admin${qs({ vue: 'liste' })}"${view === 'liste' ? raw(' aria-current="true"') : ''}>${c.icon('list', { size: 18 })} Liste</a>
+        <a class="segmented__btn" href="/admin${qs({ vue: 'kanban' })}"${view === 'kanban' ? raw(' aria-current="true"') : ''}>${c.icon('grid', { size: 18 })} Kanban</a>
       </div>
     </div>
 
@@ -210,9 +210,9 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
       </div>
       ${c.statusBadge(r.status)}
     </div>
-    <div class="mission-actions">
-      <a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}">${c.icon('phone', { size: 18 })} Appeler ${r.contact_name}</a>
-      <a class="btn btn--secondary btn--sm" href="${mapUrlFor(r)}" target="_blank" rel="noopener noreferrer">${c.icon('mapPin', { size: 18 })} Itinéraire</a>
+    <div class="mission-actions mission-actions--compact">
+      <a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" title="Appeler ${r.contact_name}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })}<span>Appeler<span class="mobile-sr-only"> ${r.contact_name}</span></span></a>
+      <a class="btn btn--secondary btn--sm" href="${mapUrlFor(r)}" target="_blank" rel="noopener noreferrer" title="Itinéraire" aria-label="Itinéraire">${c.icon('mapPin', { size: 18 })}<span>Itinéraire</span></a>
     </div>
   </div></div>
 
@@ -236,7 +236,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
                 ...transitions.map((t) => ({ value: t, label: `${domain.statusLabel(t)}${!mandateValid && domain.REQUIRES_VALID_MANDATE.includes(t) ? ' — mandat requis' : ''}` }))] })}
             ${c.textarea({ name: 'public_comment', label: 'Commentaire public (notifié au client)', rows: 3, hint: `Envoyé par e-mail${r.contact_whatsapp ? ', WhatsApp' : ''}${r.prefers_phone_call ? ' + tâche d\u2019appel (le client préfère l\u2019oral)' : ''}. Obligatoire pour « Pièces manquantes ».`, extra: { maxlength: 1000 } })}
             ${c.textarea({ name: 'internal_note', label: 'Note interne (équipe uniquement)', rows: 2, extra: { maxlength: 1000 } })}
-            <button type="submit" class="btn btn--primary">Enregistrer la mise à jour</button>
+            <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> la mise à jour</span></button>
           </form>
         </section>
 
@@ -250,8 +250,8 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
             ${c.csrfField(csrfToken)}
             ${c.textarea({ name: 'reason', label: 'Motif en cas de refus (visible du client)', rows: 2, extra: { maxlength: 500 } })}
             <div class="btn-row">
-              <button type="submit" name="decision" value="VALIDE" class="btn btn--success">${c.icon('check', { size: 20 })} Valider le mandat</button>
-              <button type="submit" name="decision" value="REFUSE" class="btn btn--danger-outline">Refuser</button>
+              <button type="submit" name="decision" value="VALIDE" class="btn btn--success">${c.icon('check', { size: 20 })} Valider<span class="mobile-sr-only"> le mandat</span></button>
+              <button type="submit" name="decision" value="REFUSE" class="btn btn--danger-outline">${c.icon('x', { size: 20 })} Refuser</button>
             </div>
           </form>` : ''}
         </section>
@@ -294,7 +294,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
           ${isAdmin ? html`<form method="post" action="/admin/dossiers/${r.reference}/affectation" class="form" novalidate>
             ${c.csrfField(csrfToken)}
             ${c.select({ name: 'agent_id', label: 'Affecter à', value: r.assigned_agent_id || '', placeholder: '— Aucun agent —', options: agents.map((a) => ({ value: a.id, label: `${a.full_name} (${domain.ROLES[a.role]})` })) })}
-            <button type="submit" class="btn btn--secondary">Enregistrer l\u2019affectation</button>
+            <button type="submit" class="btn btn--secondary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> l\u2019affectation</span></button>
           </form>` : ''}
         </section>
 
@@ -319,7 +319,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
               </fieldset>
               ${c.select({ name: 'status', label: 'Statut du devis', value: invoice ? invoice.status : 'BROUILLON', placeholder: null, options: Object.entries(domain.INVOICE_STATUSES).map(([value, s]) => ({ value, label: s.label })) })}
               ${c.textarea({ name: 'notes', label: 'Note visible sur le devis', value: invoice ? invoice.notes : '', rows: 2, extra: { maxlength: 500 } })}
-              <button type="submit" class="btn btn--primary">Enregistrer le devis</button>
+              <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> le devis</span></button>
             </form>
           </details>` : ''}
         </section>
@@ -415,7 +415,7 @@ function users({ user, list, csrfToken, createValues, createErrors = {}, openCre
             </div>
           </div>
           <details class="disclosure"${isEditingThis ? raw(' open') : ''}>
-            <summary class="user-edit-summary">Modifier coordonnées, mot de passe ou rôle</summary>
+            <summary class="user-edit-summary">${c.icon('edit', { size: 18 })} Modifier<span class="mobile-sr-only"> coordonnées, mot de passe ou rôle</span></summary>
             ${Object.keys(errs).length ? c.errorSummary(errs, USER_FIELD_LABELS) : ''}
             <form method="post" action="/admin/utilisateurs/${u.id}" class="form" novalidate>
               ${c.csrfField(csrfToken)}

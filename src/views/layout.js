@@ -107,9 +107,9 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
         <span class="brand__text"><span class="brand__name">${config.appName}</span><span class="brand__tagline">Conciergerie administrative</span></span>
       </a>
       <div class="header-mobile-actions">
-        ${user ? html`<a class="btn btn--ghost btn--sm notif-link" href="/notifications" aria-label="Notifications${unreadNotifications ? ` (${unreadNotifications} non lue(s))` : ''}">${icon('bell', { size: 20 })}${notifPill(unreadNotifications)}</a>` : ''}
-        ${user && user.isStaff ? html`<a class="btn btn--ghost btn--sm" href="/agent" aria-label="Mode agent terrain">${icon('mapPin', { size: 20 })} Agent</a>` : ''}
-        <a class="btn btn--secondary btn--sm header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })} Appeler</a>
+        ${user ? html`<a class="btn btn--ghost btn--sm notif-link" href="/notifications" title="Notifications" aria-label="Notifications${unreadNotifications ? ` (${unreadNotifications} non lue(s))` : ''}">${icon('bell', { size: 20 })}${notifPill(unreadNotifications)}</a>` : ''}
+        ${user && user.isStaff ? html`<a class="btn btn--ghost btn--sm" href="/agent" title="Mode agent terrain" aria-label="Mode agent terrain">${icon('mapPin', { size: 20 })}<span class="mobile-sr-only"> Agent</span></a>` : ''}
+        <a class="btn btn--secondary btn--sm header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" title="Appeler l\u2019assistance" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })}<span class="mobile-sr-only"> Appeler</span></a>
       </div>
       <nav id="menu-principal" class="site-nav" aria-label="Navigation principale">
         <ul class="site-nav__list">

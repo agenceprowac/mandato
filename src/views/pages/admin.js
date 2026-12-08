@@ -134,8 +134,8 @@ function dashboard({ user, items, filters, counts, agents, view }) {
 
 function listTable(items) {
   if (!items.length) return c.emptyState('Aucun dossier ne correspond à ces filtres.');
-  return html`<div class="table-wrap" role="region" aria-labelledby="table-caption" tabindex="0">
-    <table class="table">
+  return html`<div class="table-wrap table-wrap--cards" role="region" aria-labelledby="table-caption" tabindex="0">
+    <table class="table table--responsive">
       <caption id="table-caption" class="sr-only">Liste des dossiers</caption>
       <thead><tr>
         <th scope="col">Référence</th><th scope="col">Bénéficiaire</th><th scope="col">Service</th>
@@ -143,14 +143,14 @@ function listTable(items) {
       </tr></thead>
       <tbody>
         ${items.map((r) => html`<tr>
-          <th scope="row"><a href="/admin/dossiers/${r.reference}">${r.reference}</a></th>
-          <td>${r.beneficiary_name}${r.beneficiary_type === 'PROCHE' ? html`<br><span class="small muted">via ${r.contact_name} (aidant)</span>` : ''}</td>
-          <td>${r.service_name}</td>
-          <td>${c.statusBadge(r.status)}</td>
-          <td>${r.urgency === 'EXPRESS' ? html`<span class="badge badge--danger">Express</span>` : 'Standard'}</td>
-          <td>${r.agent_name || html`<span class="muted">Non affecté</span>`}</td>
-          <td>${accessIcons(r)}</td>
-          <td><time datetime="${r.updated_at}">${format.date(r.updated_at)}</time></td>
+          <th scope="row" data-label="Référence"><a href="/admin/dossiers/${r.reference}">${r.reference}</a></th>
+          <td data-label="Bénéficiaire"><span>${r.beneficiary_name}${r.beneficiary_type === 'PROCHE' ? html`<br><span class="small muted">via ${r.contact_name} (aidant)</span>` : ''}</span></td>
+          <td data-label="Service"><span>${r.service_name}</span></td>
+          <td data-label="Statut">${c.statusBadge(r.status)}</td>
+          <td data-label="Urgence">${r.urgency === 'EXPRESS' ? html`<span class="badge badge--danger">Express</span>` : 'Standard'}</td>
+          <td data-label="Agent">${r.agent_name || html`<span class="muted">Non affecté</span>`}</td>
+          <td data-label="Besoins">${accessIcons(r) || html`<span class="muted">—</span>`}</td>
+          <td data-label="Mis à jour"><time datetime="${r.updated_at}">${format.date(r.updated_at)}</time></td>
         </tr>`)}
       </tbody>
     </table>

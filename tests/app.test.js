@@ -294,3 +294,30 @@ test('mobile : /dossiers filtrés, /profil préférences et devis avec frais de 
   const dTermAfter = await c.req('/dossiers?statut=TERMINES');
   assert.match(dTermAfter.text_, /Annulée/);
 });
+
+test('parsePostgresConnection : tolère caractères spéciaux, guillemets, préfixe DATABASE_URL= et détecte les placeholders', () => {
+  const { parsePostgresConnection } = require('../src/db/database');
+
+  // 1. URI Supabase standard avec sslmode=require
+  const std = parsePostgresConnection('postgresql://postgres.oghxhab:MonPass123@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?sslmode=require', true);
+  assert.strictEqual(std.host, 'aws-1-eu-west-1.pooler.supabase.com');
+  assert.strictEqual(std.port, 6543);
+  assert.strictEqual(std.user, 'postgres.oghxhab');
+  assert.strictEqual(std.password, 'MonPass123');
+  assert.strictEqual(std.database, 'postgres');
+  assert.deepStrictEqual(std.ssl, { rejectUnauthorized: false });
+
+  // 2. Caractères spéciaux bruts non encodés (#, @, ?, /, :, espace) + guillemets + préfixe DATABASE_URL=
+  const tricky = parsePostgresConnection('  DATABASE_URL="postgresql://postgres.oghxhab:p@ss#1?2/3:4%5@aws-1-eu-west-1.pooler.supabase.com:6543/postgres" \n ', true);
+  assert.strictEqual(tricky.host, 'aws-1-eu-west-1.pooler.supabase.com');
+  assert.strictEqual(tricky.port, 6543);
+  assert.strictEqual(tricky.user, 'postgres.oghxhab');
+  assert.strictEqual(tricky.password, 'p@ss#1?2/3:4%5');
+  assert.strictEqual(tricky.database, 'postgres');
+
+  // 3. Placeholder non remplacé rejeté avec un message explicite
+  assert.throws(
+    () => parsePostgresConnection('postgresql://postgres.oghxhab:[YOUR-DATABASE-PASSWORD]@aws-1-eu-west-1.pooler.supabase.com:6543/postgres', true),
+    /YOUR-DATABASE-PASSWORD/
+  );
+});

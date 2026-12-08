@@ -25,6 +25,125 @@ function now() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/**
+ * Nettoie et analyse une chaîne de connexion PostgreSQL (Supabase / standard).
+ * Tolère les espaces/guillemets accidentels, le préfixe `DATABASE_URL=`
+ * ainsi que les caractères spéciaux non encodés dans le mot de passe (`#`, `@`, `?`, `/`, `%`, `[`, `]`, etc.).
+ */
+function parsePostgresConnection(rawUrl, useSsl = true) {
+  let cleaned = String(rawUrl || '').trim();
+  while (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  if (/^DATABASE_URL\s*=/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^DATABASE_URL\s*=\s*/i, '').trim();
+    while (
+      (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'"))
+    ) {
+      cleaned = cleaned.slice(1, -1).trim();
+    }
+  }
+
+  if (!cleaned) {
+    throw new Error('DATABASE_URL est vide.');
+  }
+  if (/\[(YOUR-DATABASE-PASSWORD|PASSWORD|MOT_DE_PASSE)\]|TON_MOT_DE_PASSE|VOTRE_MOT_DE_PASSE/i.test(cleaned)) {
+    throw new Error(
+      'DATABASE_URL contient encore le texte indicatif [YOUR-DATABASE-PASSWORD] ; remplacez-le (sans crochets) par votre mot de passe PostgreSQL Supabase.'
+    );
+  }
+
+  let parsed = null;
+  try {
+    const candidate = new URL(cleaned);
+    // N'accepte l'analyse directe que s'il n'y a ni fragment '#' ni '@' résiduel dans le chemin/la requête
+    if (
+      candidate.hostname &&
+      !candidate.hash &&
+      !candidate.pathname.includes('@') &&
+      !candidate.search.includes('@') &&
+      !(candidate.username === '' && cleaned.includes('@'))
+    ) {
+      parsed = candidate;
+    }
+  } catch { /* tente l'encodage automatique des identifiants ci-dessous */ }
+
+  if (!parsed) {
+    const schemeMatch = cleaned.match(/^(postgres(?:ql)?:\/\/)(.+)$/i);
+    if (!schemeMatch) {
+      const prefix = cleaned.slice(0, 18).replace(/:\/\/.*/, '://...');
+      throw new Error(
+        `DATABASE_URL doit commencer par postgresql:// ou postgres:// (reçu : "${prefix}", longueur ${cleaned.length}).`
+      );
+    }
+
+    const [, scheme, rest] = schemeMatch;
+    // Recherche le '@' séparant identifiants et hôte (en partant de la droite au cas où le mot de passe contiendrait '@')
+    let atIdx = -1;
+    for (let i = rest.length - 1; i >= 0; i -= 1) {
+      if (rest[i] !== '@') continue;
+      const after = rest.slice(i + 1);
+      if (/^([a-zA-Z0-9._-]+|\[[0-9a-fA-F:]+\])(:\d{1,5})?(\/[^?#]*)?(\?.*)?$/.test(after)) {
+        atIdx = i;
+        break;
+      }
+    }
+
+    if (atIdx <= 0) {
+      throw new Error(
+        'DATABASE_URL invalide : séparateur "@" ou nom d’hôte introuvable après les identifiants.'
+      );
+    }
+
+    const creds = rest.slice(0, atIdx);
+    const hostAndPath = rest.slice(atIdx + 1);
+    const colonIdx = creds.indexOf(':');
+    const rawUser = colonIdx === -1 ? creds : creds.slice(0, colonIdx);
+    const rawPass = colonIdx === -1 ? '' : creds.slice(colonIdx + 1);
+
+    if (rawPass.startsWith('[') && rawPass.endsWith(']')) {
+      console.warn(
+        "[db] Attention : le mot de passe dans DATABASE_URL est entouré de crochets '[' ']'. Retirez-les si vous avez gardé ceux du modèle Supabase."
+      );
+    }
+
+    const rebuilt = `${scheme}${encodeURIComponent(rawUser)}:${encodeURIComponent(rawPass)}@${hostAndPath}`;
+    try {
+      parsed = new URL(rebuilt);
+    } catch {
+      throw new Error(
+        `DATABASE_URL reste invalide même après encodage du mot de passe (hôte détecté : "${hostAndPath.split(/[/?]/)[0]}").`
+      );
+    }
+  }
+
+  if (!/^postgres(?:ql)?:$/i.test(parsed.protocol) || !parsed.hostname) {
+    throw new Error(`DATABASE_URL invalide (protocole "${parsed.protocol}", hôte "${parsed.hostname}").`);
+  }
+
+  if (useSsl) {
+    // Évite que ?sslmode=require dans l'URI n'écrase rejectUnauthorized: false sous pg >= 8.13
+    parsed.searchParams.delete('sslmode');
+  }
+
+  const safeDecode = (s) => {
+    try { return decodeURIComponent(s); } catch { return s; }
+  };
+
+  return {
+    host: parsed.hostname.replace(/^\[(.+)\]$/, '$1'),
+    port: parsed.port ? Number(parsed.port) : 5432,
+    user: safeDecode(parsed.username),
+    password: safeDecode(parsed.password),
+    database: safeDecode(parsed.pathname.replace(/^\//, '')) || 'postgres',
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
+  };
+}
+
 /* ================================================================== */
 /* Implémentation PostgreSQL (Supabase)                                */
 /* ================================================================== */
@@ -33,22 +152,24 @@ function createPostgresAdapter() {
   // Convertit les BIGINT (ex. COUNT(*)) en nombres JavaScript comme en SQLite
   types.setTypeParser(20, (v) => Number(v));
 
-  let connStr = config.databaseUrl;
-  if (config.databaseSsl) {
-    // Évite que ?sslmode=require dans l'URI n'écrase rejectUnauthorized: false sous pg >= 8.13
-    try {
-      const u = new URL(connStr);
-      u.searchParams.delete('sslmode');
-      connStr = u.toString();
-    } catch { /* conserve la chaîne brute si non analysable */ }
+  let pool = null;
+  let configError = null;
+  try {
+    const pgConfig = parsePostgresConnection(config.databaseUrl, config.databaseSsl);
+    pool = new Pool({
+      ...pgConfig,
+      max: config.isVercel ? 5 : 10,
+      idleTimeoutMillis: 20_000,
+    });
+  } catch (err) {
+    configError = err;
+    console.error('[db] Configuration DATABASE_URL invalide :', err.message);
   }
 
-  const pool = new Pool({
-    connectionString: connStr,
-    ssl: config.databaseSsl ? { rejectUnauthorized: false } : false,
-    max: config.isVercel ? 5 : 10,
-    idleTimeoutMillis: 20_000,
-  });
+  function getPool() {
+    if (configError) throw configError;
+    return pool;
+  }
 
   const txContext = new AsyncLocalStorage();
 
@@ -75,13 +196,14 @@ function createPostgresAdapter() {
 
   function executor() {
     const store = txContext.getStore();
-    return store ? store.client : pool;
+    return store ? store.client : getPool();
   }
 
   async function migrate() {
+    const activePool = getPool();
     const statements = require('./schema.pg');
     for (const stmt of statements) {
-      await pool.query(stmt);
+      await activePool.query(stmt);
     }
   }
 
@@ -127,7 +249,7 @@ function createPostgresAdapter() {
         throw err;
       }
     }
-    const client = await pool.connect();
+    const client = await getPool().connect();
     try {
       await client.query('BEGIN');
       const result = await txContext.run({ client, depth: 1 }, fn);
@@ -146,7 +268,7 @@ function createPostgresAdapter() {
   }
 
   async function close() {
-    await pool.end();
+    if (pool) await pool.end();
   }
 
   return { migrate, one, all, run, transaction, resetTables, close, now };
@@ -250,4 +372,5 @@ function createSqliteAdapter() {
   return { db, migrate, one, all, run, transaction, resetTables, close, now };
 }
 
-module.exports = config.usePostgres ? createPostgresAdapter() : createSqliteAdapter();
+const adapter = config.usePostgres ? createPostgresAdapter() : createSqliteAdapter();
+module.exports = { ...adapter, parsePostgresConnection };

@@ -91,7 +91,7 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 5.5rem; }
 @media (min-width: 600px) { .container { padding: 0 1.25rem; } }
 .container--header { max-width: 1380px; }
 .container--wide { max-width: 1440px; }
-.main, .page-header, .section { max-width: 100%; overflow-x: hidden; }
+.main, .page-header { width: 100%; max-width: 100%; overflow-x: hidden; }
 .narrow { max-width: 640px; }
 .section { padding-top: 1.75rem; padding-bottom: 1.75rem; }
 @media (min-width: 720px) { .section { padding-top: 2.5rem; padding-bottom: 2.5rem; } }

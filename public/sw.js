@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'mandato-static-v6';
+const CACHE_NAME = 'mandato-static-v7';
 const STATIC_ASSETS = [
   '/css/app.css',
   '/js/prefs.js',

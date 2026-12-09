@@ -100,6 +100,26 @@ test('pages publiques et PWA accessibles avec en-têtes de sécurité', async ()
 test('POST sans jeton CSRF refusé', async () => {
   const res = await client().req('/suivi', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'reference=x&email=y' });
   assert.strictEqual(res.status, 403);
+  assert.match(res.text_, /Revenir et actualiser/);
+
+  // Tolère l'en-tête Origin correspondant à x-forwarded-host derrière un proxy Vercel
+  const c = client();
+  const page = await c.req('/suivi');
+  const csrf = c.csrfOf(page.text_);
+  const proxied = await c.req('/suivi', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      origin: 'https://mandato-blue.vercel.app',
+      'x-forwarded-host': 'mandato-blue.vercel.app',
+    },
+    body: new URLSearchParams({ _csrf: csrf, reference: 'REQ-2026-NONE', email: 'test@exemple.com' }),
+  });
+  assert.strictEqual(proxied.status, 404);
+
+  const csrfApi = await c.req('/api/csrf');
+  assert.strictEqual(csrfApi.status, 200);
+  assert.strictEqual(JSON.parse(csrfApi.text_).csrfToken, csrf);
 });
 
 test('demande incomplète : erreurs explicites et code 422', async () => {

@@ -60,13 +60,17 @@ app.use(security.csrfToken);
 app.use(security.flashMiddleware);
 app.use(security.csrfProtection);
 app.use(async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, private');
   if (req.user) {
-    res.setHeader('Cache-Control', 'no-store, private');
     res.locals.unreadNotifications = await notifier.countUnreadForUser(req.user);
   } else {
     res.locals.unreadNotifications = 0;
   }
   next();
+});
+
+app.get('/api/csrf', (req, res) => {
+  res.json({ csrfToken: req.csrfToken });
 });
 
 // --- Routes

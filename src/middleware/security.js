@@ -108,7 +108,7 @@ function csrfToken(req, res, next) {
     let t = req.cookies[CSRF_COOKIE];
     if (!t || t.length < 20) {
       t = randomToken(24);
-      setCookie(res, CSRF_COOKIE, t, { sameSite: 'Strict' });
+      setCookie(res, CSRF_COOKIE, t, { sameSite: 'Lax', maxAgeMs: config.sessionTtlMs });
     }
     req.csrfToken = t;
   }
@@ -120,28 +120,57 @@ function isMultipart(req) {
   return (req.headers['content-type'] || '').startsWith('multipart/form-data');
 }
 
-/** Contrôle d'origine + jeton CSRF ; les formulaires multipart sont vérifiés après analyse (voir upload.js). */
+/** Contrôle d'origine (compatible reverse-proxy Vercel) + jeton CSRF ; les formulaires multipart sont vérifiés après analyse (voir upload.js). */
 function csrfProtection(req, res, next) {
   if (req.method !== 'POST') return next();
   const origin = req.headers.origin;
   if (origin && origin !== 'null') {
     try {
-      if (new URL(origin).host !== req.headers.host) return forbidden(res);
-    } catch { return forbidden(res); }
+      const originHost = new URL(origin).host.toLowerCase();
+      const expectedHosts = [req.headers['x-forwarded-host'], req.headers.host]
+        .filter(Boolean)
+        .flatMap((h) => String(h).split(','))
+        .map((h) => h.trim().toLowerCase());
+      if (!expectedHosts.includes(originHost)) return forbidden(req, res);
+    } catch { return forbidden(req, res); }
   }
   if (isMultipart(req)) return next();
   return verifyCsrf(req, res, next);
 }
 
 function verifyCsrf(req, res, next) {
-  const sent = req.body && req.body._csrf;
-  if (!safeEqual(String(sent || ''), req.csrfToken)) return forbidden(res);
+  const raw = req.body && req.body._csrf;
+  const sent = Array.isArray(raw) ? raw[0] : raw;
+  if (!safeEqual(String(sent || ''), req.csrfToken)) return forbidden(req, res);
   return next();
 }
 
-function forbidden(res) {
-  res.status(403).type('text/plain; charset=utf-8')
-    .send('Votre session a expiré ou la requête est invalide. Revenez à la page précédente, actualisez-la puis réessayez.');
+function forbidden(req, res) {
+  if (req.path === '/deconnexion' && !req.user) {
+    if (req.flash) req.flash('info', 'Vous êtes déjà déconnecté.');
+    return res.redirect(303, '/');
+  }
+  const msg = 'Votre session a expiré ou le formulaire n\u2019est plus à jour. Actualisez la page puis réessayez.';
+  if ((req.headers.accept || '').includes('application/json')) {
+    return res.status(403).json({ error: msg });
+  }
+  const { layout } = require('../views/layout');
+  const { html } = require('../views/html');
+  const backPath = req.originalUrl && req.originalUrl.startsWith('/') ? req.originalUrl : '/';
+  return res.status(403).send(layout({
+    title: 'Session expirée',
+    locals: res.locals,
+    path: req.path,
+    body: html`<div class="container section narrow center">
+      <h1>Session expirée ou formulaire obsolète</h1>
+      <p class="lead">${msg}</p>
+      <div class="actions center">
+        <a class="btn btn--primary" href="${backPath}">Revenir et actualiser</a>
+        <a class="btn btn--secondary" href="/connexion">Se connecter</a>
+        <a class="btn btn--ghost" href="/">Accueil</a>
+      </div>
+    </div>`,
+  }));
 }
 
 /* ------------------------------------------------------------------ */

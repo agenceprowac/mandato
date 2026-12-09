@@ -966,4 +966,18 @@
     initUtilities();
     initAutofocus();
   });
+
+  // Resynchronise les jetons CSRF si l'utilisateur revient en arrière sur mobile (bfcache)
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    var inputs = $$('input[name="_csrf"]');
+    if (!inputs.length) return;
+    fetch('/api/csrf', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !data.csrfToken) return;
+        inputs.forEach(function (inp) { inp.value = data.csrfToken; });
+      })
+      .catch(function () { /* ignoré hors ligne */ });
+  });
 })();

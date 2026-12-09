@@ -86,7 +86,7 @@ function demandeForm({ services, values = {}, errors = {}, user, csrfToken, uplo
   return html`
   <div class="page-header page-header--compact"><div class="container">
     <h1>Nouvelle démarche</h1>
-    <p class="lead">4 étapes simples. Besoin d\u2019aide ? <a href="tel:${site.contact_phone.replace(/\s/g, '')}">Appelez le ${site.contact_phone}</a>.</p>
+    <p class="lead demande-lead">4 étapes simples. Besoin d\u2019aide ? <a href="tel:${site.contact_phone.replace(/\s/g, '')}">Appelez le ${site.contact_phone}</a>.</p>
   </div></div>
 
   <div class="container section wizard-layout">

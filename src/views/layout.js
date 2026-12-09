@@ -98,6 +98,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
 <body data-authenticated="${user ? '1' : '0'}">
   <a class="skip-link" href="#contenu">Aller au contenu principal</a>
 
+  <div class="site-top-bar">
   <div class="a11y-bar" role="region" aria-label="Assistance téléphonique">
     <div class="container container--header a11y-bar__inner">
       <a class="a11y-bar__phone" href="tel:${site.contact_phone.replace(/\s/g, '')}">${icon('phone', { size: 18 })} Besoin d\u2019aide ? ${site.contact_phone}</a>
@@ -143,6 +144,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
       </div>
     </div>
   </header>
+  </div>
 
   <div class="network-banner" data-network-banner role="status" aria-live="polite" hidden>
     <div class="container network-banner__inner">

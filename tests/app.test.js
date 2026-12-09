@@ -658,4 +658,8 @@ test('mobile/web : fichiers sans capture photo, icône de déconnexion et confid
   assert.match(adminDossier.text_, /\+221 76 220 45 10/);
   assert.match(adminDossier.text_, /koffi\.mensah@exemple\.com/);
   assert.match(adminDossier.text_, /\+221 77 100 00 02/);
+
+  // 5. En-tête fixe (.site-top-bar) et classe .demande-lead sur /nouvelle-demande
+  assert.match(demandePage.text_, /class="site-top-bar"/);
+  assert.match(demandePage.text_, /class="lead demande-lead"/);
 });

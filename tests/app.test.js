@@ -710,3 +710,19 @@ test('utilisateurs séparés (gérants vs clients), suppression et recherche fus
   const afterDelete = await admin.req('/admin/utilisateurs');
   assert.ok(!/temp\.delete@mandato\.demo/.test(afterDelete.text_));
 });
+
+test('palette 60/30/10 (#F8F9FA, #0F2A4A, #D49A2A) appliquée dans CSS, gabarit et manifeste', async () => {
+  const c = client();
+  const [home, cssRes, manifestRes] = await Promise.all([
+    c.req('/'),
+    c.req('/css/app.css'),
+    c.req('/manifest.webmanifest'),
+  ]);
+  assert.match(home.text_, /name="theme-color" content="#0F2A4A"/);
+  assert.match(cssRes.text_, /--cream:\s*#F8F9FA/i);
+  assert.match(cssRes.text_, /--blue-900:\s*#0F2A4A/i);
+  assert.match(cssRes.text_, /--mint-500:\s*#D49A2A/i);
+  const manifest = JSON.parse(manifestRes.text_);
+  assert.strictEqual(manifest.theme_color, '#0F2A4A');
+  assert.strictEqual(manifest.background_color, '#F8F9FA');
+});

@@ -84,7 +84,7 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>${title} — ${config.appName}</title>
   <meta name="description" content="${description || 'Mandato, conciergerie administrative accessible : nous effectuons vos démarches à votre place, en toute sécurité, grâce à un mandat de représentation.'}">
-  <meta name="theme-color" content="#0a192f">
+  <meta name="theme-color" content="#0F2A4A">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="${config.appName}">

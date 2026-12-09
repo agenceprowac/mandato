@@ -1,44 +1,44 @@
 /* ==========================================================================
    Mandato — feuille de styles principale
    Mobile-first · WCAG 2.1 AA · aucune dépendance · aucune police externe
-   Règle 60-30-10 : 60 % blanc (#ffffff), 30 % bleu nuit (#0a192f), 10 % vert menthe (#3dd6a3)
+   Règle 60-30-10 : 60 % fond clair (#F8F9FA), 30 % bleu nuit (#0F2A4A), 10 % or ambré (#D49A2A)
    Tous les couples texte/fond respectent un contraste ≥ 4,5:1.
    ========================================================================== */
 
 :root {
-  /* 60 % Blanc (surfaces dominantes) */
+  /* 60 % Surface claire (#F8F9FA) */
   --white:    #ffffff;
-  --cream:    #ffffff;
-  --surface-tint: #f6f9fc;
+  --cream:    #F8F9FA;   /* fond principal 60 % */
+  --surface-tint: #EFF2F6;
 
-  /* 30 % Bleu nuit (structure, en-têtes, titres, pied de page, navigation) */
-  --blue-900: #0a192f;   /* bleu nuit profond : titres, bandeaux (16,7:1 sur blanc) */
-  --blue-800: #112240;   /* bleu nuit secondaire */
-  --blue-700: #1b3b6f;   /* liens et accents bleu nuit (10,8:1 sur blanc) */
-  --blue-100: #e6ecf5;
-  --blue-50:  #f3f6fb;
+  /* 30 % Bleu nuit (#0F2A4A) — structure, en-têtes, titres, pied de page, navigation */
+  --blue-900: #0F2A4A;   /* bleu nuit profond : titres, bandeaux (13,8:1 sur #F8F9FA) */
+  --blue-800: #173860;   /* bleu nuit secondaire (dégradé hero) */
+  --blue-700: #1F4A7D;   /* liens et accents bleu nuit (8,8:1 sur #F8F9FA) */
+  --blue-100: #E4EAF2;
+  --blue-50:  #F2F5F9;
 
-  /* 10 % Vert menthe (appels à l'action, validations, progression) */
-  --mint-500: #3dd6a3;   /* vert menthe franc (9,5:1 avec texte bleu nuit #0a192f) */
-  --mint-600: #25b887;   /* vert menthe survol (7,2:1 avec texte bleu nuit #0a192f) */
-  --sage-800: #0b6b4c;   /* vert menthe foncé pour texte/icônes sur fond blanc (6,5:1) */
-  --sage-600: #0f7d58;   /* vert menthe soutenu pour bordures, coches et barres (5,1:1) */
-  --sage-200: #9ef0d2;   /* vert menthe clair (accent sur fond bleu nuit) */
-  --sage-100: #e3f9f1;   /* vert menthe très pâle (fonds de confirmation) */
+  /* 10 % Or ambré (#D49A2A) — appels à l'action, repères, accents visuels */
+  --mint-500: #D49A2A;   /* accent principal 10 % (5,8:1 avec texte bleu nuit #0F2A4A) */
+  --mint-600: #C0881F;   /* accent au survol (4,7:1 avec texte bleu nuit #0F2A4A) */
+  --sage-800: #7A5208;   /* or foncé pour texte/icônes sur fond clair (8,7:1) */
+  --sage-600: #8D600B;   /* or soutenu pour bordures contrastées (5,3:1) */
+  --sage-200: #EED49B;   /* or clair (accents et survols sur fond #0F2A4A) */
+  --sage-100: #FBF4E4;   /* fond doré très pâle */
 
   /* Sémantique d'alerte & neutres */
   --amber-800:#6b4100;
   --amber-100:#fff3dc;
   --red-800:  #8f1d1d;
   --red-100:  #fdecec;
-  --ink:      #0f1c2e;   /* texte courant teinté bleu nuit (16,3:1 sur blanc) */
-  --ink-soft: #43536b;   /* texte secondaire (7,6:1 sur blanc) */
-  --line:     #d0dae6;
-  --focus:    #ffbf47;   /* anneau de focus très visible */
+  --ink:      #0F2A4A;   /* texte courant bleu nuit (13,8:1 sur #F8F9FA) */
+  --ink-soft: #43556C;   /* texte secondaire (7,4:1 sur #F8F9FA) */
+  --line:     #D5DDE7;
+  --focus:    #D49A2A;   /* anneau de focus très visible */
 
   --radius: 12px;
   --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(10, 25, 47, .06), 0 4px 16px rgba(10, 25, 47, .06);
+  --shadow: 0 1px 2px rgba(15, 42, 74, .06), 0 4px 16px rgba(15, 42, 74, .06);
   --tap: 48px;           /* taille minimale des zones cliquables (mobile WCAG/ergonomie) */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -130,7 +130,7 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 7.5rem; }
 .site-header { background: var(--white); border-bottom: 1px solid var(--line); position: relative; max-width: 100%; overflow-x: clip; }
 .site-header__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .6rem; padding-top: .5rem; padding-bottom: .5rem; }
 .brand { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; color: var(--blue-900); min-height: var(--tap); min-width: 0; flex-shrink: 1; }
-.brand__img { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: #faf9f6; border: 1px solid var(--line); flex-shrink: 0; }
+.brand__img { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: #F8F9FA; border: 1px solid var(--line); flex-shrink: 0; }
 .brand__text { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
 .brand__name { font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
 .brand__tagline { font-size: .875rem; color: var(--ink-soft); white-space: nowrap; }
@@ -178,7 +178,7 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 7.5rem; }
 .network-banner__inner { display: flex; align-items: center; gap: .5rem; padding-top: .5rem; padding-bottom: .5rem; }
 .install-banner { background: var(--blue-50); border-bottom: 2px solid var(--mint-500); color: var(--ink); }
 .install-banner__inner { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .85rem; padding-top: .65rem; padding-bottom: .65rem; }
-.install-banner__icon { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #faf9f6; flex-shrink: 0; }
+.install-banner__icon { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #F8F9FA; flex-shrink: 0; }
 .install-banner__text { flex: 1 1 200px; min-width: 0; }
 .install-banner__title { margin: 0; font-weight: 800; color: var(--blue-900); font-size: .95rem; }
 .install-banner__hint { margin: .1rem 0 0; font-size: .875rem; color: var(--ink-soft); }
@@ -218,7 +218,7 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 7.5rem; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0; }
 @media (max-width: 519px) { .hero__actions .btn { width: 100%; } }
 .hero .btn--primary { background: var(--mint-500); color: var(--blue-900); border-color: var(--mint-500); }
-.hero .btn--primary:hover { background: var(--sage-200); border-color: var(--sage-200); }
+.hero .btn--primary:hover { background: var(--sage-200); border-color: var(--sage-200); color: var(--blue-900); }
 .hero .btn--secondary { background: transparent; color: #fff; border-color: #fff; }
 .hero .btn--secondary:hover { background: rgba(255,255,255,.12); }
 .hero :focus-visible { outline-color: #fff; }

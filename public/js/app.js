@@ -954,9 +954,124 @@
     });
   }
 
+  /* ------------------------------------------------------------------
+   * 13. Recherche rapide mobile + popups d'aide et de détail service
+   * ------------------------------------------------------------------ */
+  function initHeaderSearchAndDialogs() {
+    var toggleBtn = $('[data-mobile-search-toggle]');
+    var drawer = $('[data-mobile-search-drawer]');
+    var closeSearchBtn = $('[data-mobile-search-close]');
+    var searchInput = drawer ? $('#mobile-header-q', drawer) : null;
+
+    function setSearchOpen(open) {
+      if (!drawer || !toggleBtn) return;
+      drawer.hidden = !open;
+      toggleBtn.setAttribute('aria-expanded', String(open));
+      if (open && searchInput) searchInput.focus();
+      else if (!open) toggleBtn.focus();
+    }
+
+    if (toggleBtn && drawer) {
+      toggleBtn.addEventListener('click', function () {
+        setSearchOpen(drawer.hidden);
+      });
+    }
+    if (closeSearchBtn) {
+      closeSearchBtn.addEventListener('click', function () { setSearchOpen(false); });
+    }
+    if (drawer) {
+      drawer.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') setSearchOpen(false);
+      });
+    }
+
+    function openDialog(dlg) {
+      if (!dlg) return;
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+    }
+    function closeDialog(dlg) {
+      if (!dlg) return;
+      if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+      else dlg.removeAttribute('open');
+    }
+
+    $$('.mandato-dialog').forEach(function (dlg) {
+      dlg.addEventListener('click', function (e) {
+        if (e.target === dlg || e.target.closest('[data-dialog-close]')) closeDialog(dlg);
+      });
+    });
+
+    var helpDialog = $('[data-help-dialog]');
+    $$('[data-help-open]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openDialog(helpDialog); });
+    });
+
+    var svcDialog = $('[data-service-dialog]');
+    if (svcDialog) {
+      var elCat = $('[data-svc-category]', svcDialog);
+      var elName = $('[data-svc-name]', svcDialog);
+      var elSummary = $('[data-svc-summary]', svcDialog);
+      var elPrices = $('[data-svc-prices]', svcDialog);
+      var elAdminNote = $('[data-svc-admin-note]', svcDialog);
+      var elDelays = $('[data-svc-delays]', svcDialog);
+      var elDocs = $('[data-svc-docs]', svcDialog);
+      var elCta = $('[data-svc-cta]', svcDialog);
+
+      function addRow(parent, label, value, cls) {
+        if (!value) return;
+        var row = document.createElement('div');
+        if (cls) row.className = cls;
+        var dt = document.createElement('dt');
+        dt.textContent = label;
+        var dd = document.createElement('dd');
+        dd.textContent = value;
+        row.appendChild(dt);
+        row.appendChild(dd);
+        parent.appendChild(row);
+      }
+
+      $$('[data-service-tile]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var d = btn.dataset;
+          if (elCat) elCat.textContent = d.category || '';
+          if (elName) elName.textContent = d.name || '';
+          if (elSummary) elSummary.textContent = d.summary || '';
+          if (elPrices) {
+            elPrices.textContent = '';
+            addRow(elPrices, 'Honoraires Mandato', d.fee, 'price__row');
+            if (d.express) addRow(elPrices, 'Supplément Express', '+ ' + d.express, 'price__row');
+            if (d.travel) addRow(elPrices, 'Déplacement / collecte (si à domicile)', '≈ ' + d.travel, 'price__row');
+            addRow(elPrices, 'Frais administratifs (timbres, débours)', d.adminFees && d.adminFees !== 'Aucun' ? '≈ ' + d.adminFees : 'Aucun', 'price__row price__row--fees');
+          }
+          if (elAdminNote) {
+            elAdminNote.textContent = d.adminNote || '';
+            elAdminNote.hidden = !d.adminNote;
+          }
+          if (elDelays) {
+            elDelays.textContent = '';
+            addRow(elDelays, 'Délai standard', d.delay);
+            if (d.delayExpress) addRow(elDelays, 'Délai Express', d.delayExpress);
+          }
+          if (elDocs) {
+            elDocs.textContent = '';
+            (d.docs || '').split('|').filter(Boolean).forEach(function (item) {
+              var li = document.createElement('li');
+              li.textContent = item;
+              elDocs.appendChild(li);
+            });
+          }
+          if (elCta) elCta.setAttribute('href', '/nouvelle-demande?service=' + encodeURIComponent(d.slug || ''));
+          openDialog(svcDialog);
+        });
+      });
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initNetworkAndPwa();
     initMobileNotifications();
+    initHeaderSearchAndDialogs();
     initNav();
     initAccordions();
     initServiceFilter();

@@ -7,7 +7,6 @@ const { html, raw } = require('../html');
 const c = require('../components');
 const domain = require('../../lib/domain');
 const format = require('../../lib/format');
-const { DEFAULT_SETTINGS } = require('../../services/settings');
 
 const FILE_ACCEPT = 'image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp';
 
@@ -308,12 +307,11 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
 /* ================================================================== */
 /* Onglet 4 — Profil & Aide                                            */
 /* ================================================================== */
-function profil({ user, csrfToken, settings, unreadCount = 0 }) {
-  const site = settings || DEFAULT_SETTINGS;
+function profil({ user, csrfToken, unreadCount = 0 }) {
   return html`
   <div class="page-header page-header--compact"><div class="container">
-    <h1>Profil & aide</h1>
-    <p class="lead">${user ? `Connecté en tant que ${user.full_name} (${domain.ROLES[user.role]}).` : 'Gérez votre compte, vos préférences et accédez à notre assistance.'}</p>
+    <h1>Mon profil</h1>
+    <p class="lead">${user ? `Connecté en tant que ${user.full_name} (${domain.ROLES[user.role]}).` : 'Gérez votre compte et vos préférences d\u2019accessibilité.'}</p>
   </div></div>
   <div class="container section">
     <div class="grid grid--2">
@@ -377,26 +375,6 @@ function profil({ user, csrfToken, settings, unreadCount = 0 }) {
       </div>
 
       <div>
-        <section class="card" aria-labelledby="support-title">
-          <h2 id="support-title" class="h3">${c.icon('phone')} Assistance directe</h2>
-          <p>Un conseiller Mandato vous accompagne par téléphone ou WhatsApp (${site.opening_hours}).</p>
-          <div class="actions">
-            <a class="btn btn--primary" href="tel:${site.contact_phone.replace(/\s/g, '')}">${c.icon('phone')} Appeler le ${site.contact_phone}</a>
-            <a class="btn btn--secondary" href="https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}">Écrire sur WhatsApp (${site.contact_whatsapp})</a>
-            <a class="btn btn--ghost" href="mailto:${site.contact_email}">${c.icon('mail')} ${site.contact_email}</a>
-          </div>
-        </section>
-
-        <section class="card" aria-labelledby="links-title">
-          <h2 id="links-title" class="h3">${c.icon('shield')} Informations & garanties</h2>
-          <ul class="menu-list list-plain">
-            <li><a href="/fonctionnement-securite">Fonctionnement & Sécurité (mandat, FAQ)</a></li>
-            <li><a href="/confidentialite">Mandat & Politique de confidentialité</a></li>
-            <li><a href="/accessibilite">Déclaration d\u2019accessibilité (WCAG 2.1 AA)</a></li>
-            <li><a href="/suivi">Suivre un dossier par code unique</a></li>
-          </ul>
-        </section>
-
         <section class="card" aria-labelledby="pwa-card-title" data-pwa-card>
           <h2 id="pwa-card-title" class="h3">${c.icon('download')} Application mobile & fichiers locaux</h2>
           <p class="small">Installez Mandato sur votre téléphone ou supprimez à tout moment tous les fichiers hors-ligne et données stockées sur cet appareil.</p>

@@ -10,6 +10,41 @@ const format = require('../../lib/format');
 const config = require('../../config');
 const { DEFAULT_SETTINGS } = require('../../services/settings');
 
+const SHORT_LABELS = {
+  'extrait-acte-naissance': 'Naissance',
+  'copie-acte-mariage': 'Mariage',
+  'certificat-nationalite': 'Nationalité',
+  'retrait-document-administratif': 'Retrait doc.',
+  'legalisation-documents': 'Légaliser',
+  'accompagnement-personnalise': 'Accomp.',
+};
+
+const SERVICE_ICONS = {
+  'extrait-acte-naissance': 'doc',
+  'copie-acte-mariage': 'heart',
+  'certificat-nationalite': 'shield',
+  'retrait-document-administratif': 'folder',
+  'legalisation-documents': 'stamp',
+  'accompagnement-personnalise': 'access',
+};
+
+const CATEGORY_ICONS = {
+  ETAT_CIVIL: 'doc',
+  DEPOT_RETRAIT: 'folder',
+  LEGALISATION: 'stamp',
+  ACCOMPAGNEMENT: 'access',
+};
+
+function shortServiceLabel(s) {
+  if (SHORT_LABELS[s.slug]) return SHORT_LABELS[s.slug];
+  const words = String(s.name || '').trim().split(/\s+/);
+  return words.slice(0, 2).join(' ').slice(0, 18);
+}
+
+function serviceIconName(s) {
+  return SERVICE_ICONS[s.slug] || CATEGORY_ICONS[s.category] || 'doc';
+}
+
 /* ================================================================== */
 /* Accueil                                                             */
 /* ================================================================== */
@@ -48,6 +83,62 @@ function home({ services, activeRequests = [], user, settings }) {
       </div>
     </div>
   </section>
+
+  <section class="section" aria-labelledby="popular-title">
+    <div class="container">
+      <div class="services-grid-head">
+        <h2 id="popular-title" class="services-grid-head__title">Services</h2>
+        <a class="services-see-all" href="/services">Voir tout <span aria-hidden="true">›</span></a>
+      </div>
+      <ul class="service-tiles list-plain">
+        ${services.map((s) => html`<li>
+          <button type="button" class="service-tile" data-service-tile
+            aria-label="${s.name} — voir tarifs et pièces requises"
+            data-slug="${s.slug}"
+            data-name="${s.name}"
+            data-category="${domain.CATEGORIES[s.category].label}"
+            data-summary="${s.summary}"
+            data-fee="${format.fcfa(s.fee_amount)}"
+            data-express="${s.express_fee_amount ? format.fcfa(s.express_fee_amount) : ''}"
+            data-travel="${s.travel_fee_amount ? format.fcfa(s.travel_fee_amount) : ''}"
+            data-admin-fees="${s.admin_fees_amount ? format.fcfa(s.admin_fees_amount) : 'Aucun'}"
+            data-admin-note="${s.admin_fees_note || ''}"
+            data-delay="${s.delay_standard}"
+            data-delay-express="${s.delay_express || ''}"
+            data-docs="${s.requiredDocuments.join('|')}">
+            <span class="service-tile__icon service-tile__icon--${s.category.toLowerCase()}" aria-hidden="true">
+              ${c.icon(serviceIconName(s), { size: 30 })}
+            </span>
+            <span class="service-tile__label">${shortServiceLabel(s)}</span>
+          </button>
+        </li>`)}
+      </ul>
+      <noscript><p class="small"><a href="/services">Consulter tous les services et tarifs détaillés</a></p></noscript>
+    </div>
+  </section>
+
+  <dialog class="mandato-dialog" data-service-dialog aria-labelledby="svc-dialog-title">
+    <div class="mandato-dialog__inner">
+      <div class="mandato-dialog__head">
+        <div>
+          <p class="tag" data-svc-category></p>
+          <h2 id="svc-dialog-title" class="h3" data-svc-name></h2>
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" data-dialog-close aria-label="Fermer">${c.icon('x', { size: 20 })}</button>
+      </div>
+      <p data-svc-summary></p>
+      <dl class="price" data-svc-prices></dl>
+      <p class="small muted" data-svc-admin-note hidden></p>
+      <dl class="service-card__delays" data-svc-delays></dl>
+      <div class="mandato-dialog__docs">
+        <p class="label">${c.icon('doc', { size: 18 })} Pièces requises :</p>
+        <ul data-svc-docs></ul>
+      </div>
+      <div class="actions">
+        <a class="btn btn--primary btn--block" href="/nouvelle-demande" data-svc-cta>${c.icon('plus', { size: 18 })} Demander ce service</a>
+      </div>
+    </div>
+  </dialog>
 
   ${user ? html`<section class="section" aria-labelledby="active-title">
     <div class="container">
@@ -113,21 +204,6 @@ function home({ services, activeRequests = [], user, settings }) {
         </article>
       </div>
       <p class="center"><a class="btn btn--secondary" href="/fonctionnement-securite">En savoir plus sur notre fonctionnement</a></p>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="popular-title">
-    <div class="container">
-      <h2 id="popular-title" class="section__title">Services les plus demandés</h2>
-      <ul class="grid grid--3 list-plain">
-        ${services.slice(0, 3).map((s) => html`<li class="mini-service">
-          <p class="tag">${domain.CATEGORIES[s.category].label}</p>
-          <h3>${s.name}</h3>
-          <p class="mini-service__price">À partir de <strong>${format.fcfa(s.fee_amount)}</strong> <span class="small">d\u2019honoraires</span></p>
-          <p class="small">${c.icon('clock', { size: 18 })} ${s.delay_standard}</p>
-          <a class="btn btn--link" href="/nouvelle-demande?service=${s.slug}">Demander ce service<span class="sr-only"> : ${s.name}</span></a>
-        </li>`)}
-      </ul>
     </div>
   </section>`;
 }

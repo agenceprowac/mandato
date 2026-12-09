@@ -107,9 +107,11 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
         <span class="brand__text"><span class="brand__name">${config.appName}</span><span class="brand__tagline">Conciergerie administrative</span></span>
       </a>
       <div class="header-mobile-actions">
-        ${user ? html`<a class="btn btn--ghost btn--sm notif-link" href="/notifications" title="Notifications" aria-label="Notifications${unreadNotifications ? ` (${unreadNotifications} non lue(s))` : ''}">${icon('bell', { size: 20 })}${notifPill(unreadNotifications)}</a>` : ''}
-        ${user && user.isStaff ? html`<a class="btn btn--ghost btn--sm" href="/agent" title="Mode agent terrain" aria-label="Mode agent terrain">${icon('mapPin', { size: 20 })}<span class="mobile-sr-only"> Agent</span></a>` : ''}
-        <a class="btn btn--secondary btn--sm header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" title="Appeler l\u2019assistance" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })}<span class="mobile-sr-only"> Appeler</span></a>
+        <button type="button" class="btn btn--ghost btn--sm header-icon-btn" data-mobile-search-toggle aria-expanded="false" aria-controls="mobile-search-drawer" title="Rechercher un service" aria-label="Rechercher un service">${icon('search', { size: 20 })}<span class="mobile-sr-only"> Rechercher</span></button>
+        <a class="btn btn--ghost btn--sm header-icon-btn" href="/suivi" title="Suivre un dossier" aria-label="Suivre un dossier">${icon('fileSearch', { size: 20 })}<span class="mobile-sr-only"> Suivi</span></a>
+        ${user ? html`<a class="btn btn--ghost btn--sm header-icon-btn notif-link" href="/notifications" title="Notifications" aria-label="Notifications${unreadNotifications ? ` (${unreadNotifications} non lue(s))` : ''}">${icon('bell', { size: 20 })}${notifPill(unreadNotifications)}</a>` : ''}
+        <button type="button" class="btn btn--ghost btn--sm header-icon-btn" data-help-open title="Aide et assistance" aria-label="Aide et assistance">${icon('help', { size: 20 })}<span class="mobile-sr-only"> Aide</span></button>
+        <a class="btn btn--secondary btn--sm header-icon-btn header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" title="Appeler l\u2019assistance" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })}<span class="mobile-sr-only"> Appeler</span></a>
       </div>
       <nav id="menu-principal" class="site-nav" aria-label="Navigation principale">
         <ul class="site-nav__list">
@@ -120,6 +122,17 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
           <a class="btn btn--primary btn--sm" href="/nouvelle-demande">Nouvelle démarche</a>
         </div>
       </nav>
+    </div>
+    <div class="mobile-search-drawer" id="mobile-search-drawer" data-mobile-search-drawer hidden>
+      <div class="container">
+        <form method="get" action="/services" class="mobile-search-drawer__form" role="search" aria-label="Recherche rapide de service">
+          <label class="sr-only" for="mobile-header-q">Rechercher une démarche</label>
+          <input class="input" id="mobile-header-q" name="q" type="search" placeholder="Rechercher un service (naissance, légalisation…)" autocomplete="off">
+          <button type="submit" class="btn btn--primary btn--sm" aria-label="Lancer la recherche">${icon('search', { size: 18 })}</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-mobile-search-close aria-label="Fermer la recherche">${icon('x', { size: 18 })}</button>
+        </form>
+        <p class="small muted mobile-search-drawer__sub">Vous avez un code de suivi (ex. REQ-2026-K7P4) ? <a href="/suivi">Suivre un dossier</a></p>
+      </div>
     </div>
   </header>
 
@@ -191,9 +204,37 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
     </a>
     <a class="bottom-nav__item" href="/profil"${bottomTabActive(path, 'profil') ? raw(' aria-current="page"') : ''}>
       ${icon('user', { size: 24 })}
-      <span>Profil & Aide</span>
+      <span>Profil</span>
     </a>
   </nav>
+
+  <!-- Popup d'aide & assistance directe (accessible depuis l'icône d'aide en en-tête) -->
+  <dialog class="mandato-dialog" data-help-dialog aria-labelledby="help-dialog-title">
+    <div class="mandato-dialog__inner">
+      <div class="mandato-dialog__head">
+        <h2 id="help-dialog-title" class="h3">${icon('help')} Aide & assistance</h2>
+        <button type="button" class="btn btn--ghost btn--sm" data-dialog-close aria-label="Fermer la fenêtre d\u2019aide">${icon('x', { size: 20 })}</button>
+      </div>
+      <section class="mandato-dialog__section" aria-labelledby="help-support-title">
+        <h3 id="help-support-title" class="h4">${icon('phone', { size: 18 })} Assistance directe</h3>
+        <p class="small">Un conseiller Mandato vous accompagne par téléphone ou WhatsApp (${site.opening_hours}).</p>
+        <div class="actions">
+          <a class="btn btn--primary btn--sm" href="tel:${site.contact_phone.replace(/\s/g, '')}">${icon('phone', { size: 18 })} Appeler le ${site.contact_phone}</a>
+          <a class="btn btn--secondary btn--sm" href="https://wa.me/${site.contact_whatsapp.replace(/\D/g, '')}">WhatsApp (${site.contact_whatsapp})</a>
+          <a class="btn btn--ghost btn--sm" href="mailto:${site.contact_email}">${icon('mail', { size: 18 })} ${site.contact_email}</a>
+        </div>
+      </section>
+      <section class="mandato-dialog__section" aria-labelledby="help-links-title">
+        <h3 id="help-links-title" class="h4">${icon('shield', { size: 18 })} Informations & garanties</h3>
+        <ul class="menu-list list-plain">
+          <li><a href="/fonctionnement-securite">Fonctionnement & Sécurité (mandat, FAQ)</a></li>
+          <li><a href="/confidentialite">Mandat & Politique de confidentialité</a></li>
+          <li><a href="/accessibilite">Déclaration d\u2019accessibilité (WCAG 2.1 AA)</a></li>
+          <li><a href="/suivi">Suivre un dossier par code unique</a></li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
 </body>
 </html>`.toString();
 }

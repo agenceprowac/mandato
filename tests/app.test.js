@@ -543,3 +543,31 @@ test('PWA : bannière d\u2019installation mobile, réinitialisation locale et Cl
   assert.strictEqual(logout.status, 303);
   assert.strictEqual(logout.headers.get('clear-site-data'), '"cache"');
 });
+
+test('mobile UI : en-tête icônes recherche/suivi/aide sans Agent, grille services + popup, et Profil épuré', async () => {
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+
+  const home = await admin.req('/');
+  assert.strictEqual(home.status, 200);
+  assert.match(home.text_, /data-mobile-search-toggle/);
+  assert.match(home.text_, /data-mobile-search-drawer/);
+  assert.match(home.text_, /href="\/suivi"/);
+  assert.match(home.text_, /data-help-open/);
+  assert.match(home.text_, /data-help-dialog/);
+  assert.match(home.text_, /service-tiles/);
+  assert.match(home.text_, /data-service-tile/);
+  assert.match(home.text_, /data-service-dialog/);
+
+  // Pas de bouton Agent dans header-mobile-actions (déjà dans le menu du bas)
+  const mobileHeaderMatch = home.text_.match(/class="header-mobile-actions">[\s\S]*?<\/div>/);
+  assert.ok(mobileHeaderMatch);
+  assert.ok(!/Mode agent terrain/.test(mobileHeaderMatch[0]));
+
+  // Sur /profil, la rubrique d'aide n'est plus dans <main> (déplacée dans la popup d'aide)
+  const profil = await admin.req('/profil');
+  const mainMatch = profil.text_.match(/<main[\s\S]*?<\/main>/);
+  assert.ok(mainMatch);
+  assert.match(mainMatch[0], /Mon profil/);
+  assert.ok(!/Assistance directe/.test(mainMatch[0]));
+});

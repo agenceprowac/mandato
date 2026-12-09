@@ -80,6 +80,8 @@ router.post('/mon-espace/rattacher', clientOnly, handleClaim);
 
 async function getDossier(req, res) {
   const r = req.request;
+  // Le client ne doit jamais recevoir le téléphone de l'agent
+  const safeRequest = { ...r, agent_phone: null };
   const [mandate, documents, invoice, timeline, notifications] = await Promise.all([
     requests.getMandate(r.id),
     requests.getDocuments(r.id),
@@ -88,7 +90,7 @@ async function getDossier(req, res) {
     all('SELECT * FROM notifications WHERE request_id = ? ORDER BY created_at DESC LIMIT 20', r.id),
   ]);
   page(req, res, `Dossier ${r.reference}`, views.dossier({
-    request: r, mandate, documents, invoice, timeline, notifications, csrfToken: req.csrfToken,
+    request: safeRequest, mandate, documents, invoice, timeline, notifications, csrfToken: req.csrfToken,
   }));
 }
 router.get('/dossiers/:ref', clientOnly, loadOwnRequest, getDossier);

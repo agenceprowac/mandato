@@ -608,3 +608,54 @@ test('cartes rétractables (agrandir / rétracter) sur les détails de dossier e
   assert.match(clientDossier.text_, /id="historique"/);
   assert.match(clientDossier.text_, /id="infos"/);
 });
+
+test('mobile/web : fichiers sans capture photo, icône de déconnexion et confidentialité des contacts client/agent', async () => {
+  // 1. Pas d'option caméra (capture / image/*) sur les champs d'ajout de document
+  const koffi = client();
+  await koffi.login('koffi.mensah@exemple.com');
+  const clientDossier = await koffi.req('/dossiers/REQ-2026-M3XR');
+  assert.strictEqual(clientDossier.status, 200);
+  assert.ok(!/capture="environment"/.test(clientDossier.text_));
+  assert.ok(!/accept="image\/\*/.test(clientDossier.text_));
+  assert.match(clientDossier.text_, /accept="application\/pdf,\.pdf,\.jpg,\.jpeg,\.png,\.webp"/);
+
+  const demandePage = await koffi.req('/nouvelle-demande');
+  assert.ok(!/accept="image\/\*/.test(demandePage.text_));
+
+  // Le client ne voit pas les coordonnées de l'agent terrain (Moussa Sarr : +221 77 100 00 02)
+  assert.ok(!/\+221 77 100 00 02/.test(clientDossier.text_));
+  assert.ok(!/agent@mandato\.demo/.test(clientDossier.text_));
+
+  // 2. Icône de déconnexion présente dans les en-têtes mobile et web pour tout utilisateur connecté
+  assert.match(clientDossier.text_, /header-mobile-actions[\s\S]*?header-logout-btn/);
+  assert.match(clientDossier.text_, /site-nav__actions[\s\S]*?header-logout-btn/);
+
+  // 3. L'agent terrain ne voit pas les coordonnées du client ni la recherche par e-mail
+  const agent = client();
+  await agent.login('agent@mandato.demo');
+  const agentHome = await agent.req('/agent');
+  assert.ok(!/\+221 76 220 45 10/.test(agentHome.text_));
+  assert.ok(!/tel:\+221762204510/.test(agentHome.text_));
+
+  const agentDossier = await agent.req('/agent/dossiers/REQ-2026-M3XR');
+  assert.strictEqual(agentDossier.status, 200);
+  assert.ok(!/capture="environment"/.test(agentDossier.text_));
+  assert.ok(!/accept="image\/\*/.test(agentDossier.text_));
+  assert.match(agentDossier.text_, /accept="application\/pdf,\.pdf,\.jpg,\.jpeg,\.png,\.webp"/);
+  assert.ok(!/\+221 76 220 45 10/.test(agentDossier.text_));
+  assert.ok(!/koffi\.mensah@exemple\.com/.test(agentDossier.text_));
+  assert.ok(!/\+221 77 100 00 02/.test(agentDossier.text_));
+  assert.match(agentDossier.text_, /coordonnées réservées à l\u2019administrateur/);
+
+  const agentSearchByEmail = await agent.req('/admin?q=koffi.mensah@exemple.com');
+  assert.ok(!/REQ-2026-M3XR/.test(agentSearchByEmail.text_));
+
+  // 4. L'administrateur voit bien tous les contacts (client + agent)
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+  const adminDossier = await admin.req('/admin/dossiers/REQ-2026-M3XR');
+  assert.strictEqual(adminDossier.status, 200);
+  assert.match(adminDossier.text_, /\+221 76 220 45 10/);
+  assert.match(adminDossier.text_, /koffi\.mensah@exemple\.com/);
+  assert.match(adminDossier.text_, /\+221 77 100 00 02/);
+});

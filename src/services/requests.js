@@ -57,9 +57,15 @@ async function listForStaff(user, filters = {}) {
   else if (filters.agent && /^\d+$/.test(filters.agent)) { where.push('r.assigned_agent_id = ?'); params.push(Number(filters.agent)); }
   if (filters.accessibility === '1') where.push('(r.needs_reduced_mobility = 1 OR r.needs_home_collection = 1 OR r.prefers_phone_call = 1)');
   if (filters.q) {
-    where.push('(LOWER(r.reference) LIKE LOWER(?) OR LOWER(r.beneficiary_name) LIKE LOWER(?) OR LOWER(r.contact_name) LIKE LOWER(?) OR LOWER(r.contact_email) LIKE LOWER(?))');
+    // Seul l'administrateur peut rechercher par e-mail client
     const like = `%${filters.q.replace(/[%_]/g, '')}%`;
-    params.push(like, like, like, like);
+    if (user.role === 'admin') {
+      where.push('(LOWER(r.reference) LIKE LOWER(?) OR LOWER(r.beneficiary_name) LIKE LOWER(?) OR LOWER(r.contact_name) LIKE LOWER(?) OR LOWER(r.contact_email) LIKE LOWER(?))');
+      params.push(like, like, like, like);
+    } else {
+      where.push('(LOWER(r.reference) LIKE LOWER(?) OR LOWER(r.beneficiary_name) LIKE LOWER(?) OR LOWER(r.contact_name) LIKE LOWER(?))');
+      params.push(like, like, like);
+    }
   }
   const sql = `${REQUEST_SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
                ORDER BY CASE r.urgency WHEN 'EXPRESS' THEN 0 ELSE 1 END, r.updated_at DESC`;

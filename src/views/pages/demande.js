@@ -168,23 +168,23 @@ function demandeForm({ services, values = {}, errors = {}, user, csrfToken, uplo
         ${c.radioCards({
           name: 'delivery_mode', legend: 'Mode de remise des pièces', value: v.delivery_mode || ((v.needs_home_collection ?? (user && user.default_home_collection)) ? 'COLLECTE' : 'UPLOAD'), error: errors.delivery_mode,
           options: [
-            { value: 'UPLOAD', label: 'Photo ou téléversement sécurisé', hint: 'Prenez une photo ou choisissez des fichiers PDF/image.', icon: 'camera' },
+            { value: 'UPLOAD', label: 'Téléversement sécurisé de fichiers', hint: 'Sélectionnez vos fichiers PDF ou images enregistrés.', icon: 'upload' },
             { value: 'COLLECTE', label: 'Collecte physique sur créneau', hint: 'Un agent passe à domicile ou au bureau.', icon: 'home' },
           ],
         })}
         <div class="conditional" data-show-when="delivery_mode=UPLOAD">
           <div class="upload-zone field ${errors.files ? 'field--error' : ''}" data-field="files" id="f-files">
             <p class="upload-zone__title">${c.icon('lock')} Envoi sécurisé et chiffré</p>
-            <p class="hint" id="f-files-hint">Sur mobile, touchez le champ pour prendre une photo ou choisir un fichier (PDF, JPG, PNG, WEBP — photos optimisées automatiquement, 3,8 Mo max au total par envoi).</p>
+            <p class="hint" id="f-files-hint">Sélectionnez vos fichiers depuis votre appareil (PDF, JPG, PNG, WEBP — 3,8 Mo max au total par envoi).</p>
             <p class="field-error" id="f-files-error"${errors.files ? '' : raw(' hidden')}>${c.icon('alert', { size: 18 })}<span>${errors.files || ''}</span></p>
             <div class="field">
-              <label class="label" for="f-piece_identite">Pièce d\u2019identité du bénéficiaire <span class="optional">(1 à 2 photos ou PDF, recto/verso)</span></label>
-              <input class="input input--file" id="f-piece_identite" name="piece_identite" type="file" multiple accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="f-files-hint f-files-error" data-file-input data-max-files="2">
+              <label class="label" for="f-piece_identite">Pièce d\u2019identité du bénéficiaire <span class="optional">(1 à 2 fichiers PDF ou image, recto/verso)</span></label>
+              <input class="input input--file" id="f-piece_identite" name="piece_identite" type="file" multiple accept="application/pdf,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="f-files-hint f-files-error" data-file-input data-max-files="2">
               <ul class="file-list" data-file-list aria-live="polite"></ul>
             </div>
             <div class="field">
-              <label class="label" for="f-justificatifs">Autres justificatifs <span class="optional">(jusqu\u2019à 6 photos ou fichiers)</span></label>
-              <input class="input input--file" id="f-justificatifs" name="justificatifs" type="file" multiple accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="f-files-hint f-files-error" data-file-input data-max-files="6">
+              <label class="label" for="f-justificatifs">Autres justificatifs <span class="optional">(jusqu\u2019à 6 fichiers)</span></label>
+              <input class="input input--file" id="f-justificatifs" name="justificatifs" type="file" multiple accept="application/pdf,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="f-files-hint f-files-error" data-file-input data-max-files="6">
               <ul class="file-list" data-file-list aria-live="polite"></ul>
             </div>
           </div>

@@ -8,7 +8,8 @@ const c = require('../components');
 const domain = require('../../lib/domain');
 const format = require('../../lib/format');
 
-const FILE_ACCEPT = 'image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp';
+// Sélection de fichiers uniquement (sans image/* pour éviter l'option appareil photo sur mobile)
+const FILE_ACCEPT = 'application/pdf,.pdf,.jpg,.jpeg,.png,.webp';
 
 /** Actions attendues du client pour un dossier (affichées en priorité). */
 function pendingActions(request, mandate, invoice) {
@@ -148,7 +149,7 @@ function timelineList(timeline, { staff = false } = {}) {
   </ol>`;
 }
 
-function requestDetails(r) {
+function requestDetails(r, { showContact = true } = {}) {
   return html`<dl class="details-list">
     <div><dt>Service</dt><dd>${r.service_name}</dd></div>
     <div><dt>Bénéficiaire</dt><dd>${r.beneficiary_name}${r.beneficiary_type === 'PROCHE' ? ` (demande faite par ${r.contact_name}, ${r.beneficiary_relation})` : ''}</dd></div>
@@ -163,7 +164,9 @@ function requestDetails(r) {
       r.needs_home_collection && 'Collecte à domicile',
       r.prefers_phone_call && 'Préfère être appelé',
     ].filter(Boolean).join(', ') || 'Aucun besoin spécifique'}${r.accessibility_notes ? ` — ${r.accessibility_notes}` : ''}</dd></div>
-    <div><dt>Contact</dt><dd>${r.contact_name} · ${r.contact_phone}${r.contact_whatsapp ? ' (WhatsApp)' : ''} · ${r.contact_email}</dd></div>
+    ${showContact
+      ? html`<div><dt>Contact</dt><dd>${r.contact_name} · ${r.contact_phone}${r.contact_whatsapp ? ' (WhatsApp)' : ''} · ${r.contact_email}</dd></div>`
+      : html`<div><dt>Demandeur</dt><dd>${r.contact_name} <span class="small muted">(coordonnées réservées à l\u2019administrateur)</span></dd></div>`}
     <div><dt>Créée le</dt><dd>${format.dateTime(r.created_at)}</dd></div>
   </dl>`;
 }
@@ -236,16 +239,16 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
             </li>
             <li><p><strong>Imprimez et signez</strong> avec la mention « Bon pour mandat ». Impossible de signer ? Une empreinte ou la signature du représentant légal est acceptée.</p></li>
             <li>
-              <p><strong>Déposez le mandat signé</strong> (photo directe ou scan).</p>
+              <p><strong>Déposez le mandat signé</strong> (fichier PDF ou image).</p>
               ${canDepositMandate ? html`<form method="post" action="/dossiers/${r.reference}/mandat" enctype="multipart/form-data" class="form form--inline-upload" novalidate>
                 ${c.csrfField(csrfToken)}
                 <div class="field">
-                  <label class="label" for="f-mandat">Photo ou fichier du mandat signé</label>
-                  <input class="input input--file" id="f-mandat" name="mandat" type="file" accept="${FILE_ACCEPT}" capture="environment" required aria-describedby="f-mandat-hint" data-file-input data-max-files="1">
-                  <p class="hint" id="f-mandat-hint">Prenez en photo ou sélectionnez un PDF / JPG / PNG (10 Mo max).</p>
+                  <label class="label" for="f-mandat">Fichier du mandat signé</label>
+                  <input class="input input--file" id="f-mandat" name="mandat" type="file" accept="${FILE_ACCEPT}" required aria-describedby="f-mandat-hint" data-file-input data-max-files="1">
+                  <p class="hint" id="f-mandat-hint">Sélectionnez un fichier PDF, JPG, PNG ou WEBP (10 Mo max).</p>
                   <ul class="file-list" data-file-list aria-live="polite"></ul>
                 </div>
-                <button type="submit" class="btn btn--primary">${c.icon('camera')} Déposer mon mandat</button>
+                <button type="submit" class="btn btn--primary">${c.icon('upload')} Déposer mon mandat</button>
               </form>` : ''}
               ${mandate && mandate.status === 'DEPOSE' ? html`<p class="small">${c.icon('clock', { size: 18 })} Mandat déposé : notre équipe le vérifie. Vous pouvez le remplacer si besoin.</p>` : ''}
             </li>
@@ -267,13 +270,13 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
           ${documentRows(myDocs, 'Aucune pièce transmise pour le moment.')}
           ${!closed ? html`<form method="post" action="/dossiers/${r.reference}/documents" enctype="multipart/form-data" class="form upload-zone" novalidate>
             ${c.csrfField(csrfToken)}
-            <h3 class="h4">${c.icon('camera')} Ajouter des pièces${r.status === 'PIECES_MANQUANTES' ? ' manquantes' : ''}</h3>
+            <h3 class="h4">${c.icon('upload')} Ajouter des pièces${r.status === 'PIECES_MANQUANTES' ? ' manquantes' : ''}</h3>
             ${c.select({ name: 'category', label: 'Type de document', required: true, value: r.status === 'PIECES_MANQUANTES' ? '' : 'JUSTIFICATIF',
               options: domain.CLIENT_UPLOAD_CATEGORIES.map((k) => ({ value: k, label: domain.DOCUMENT_CATEGORIES[k] })) })}
             <div class="field">
-              <label class="label" for="f-fichiers">Photo ou fichiers</label>
+              <label class="label" for="f-fichiers">Fichiers</label>
               <input class="input input--file" id="f-fichiers" name="fichiers" type="file" multiple accept="${FILE_ACCEPT}" required aria-describedby="f-fichiers-hint" data-file-input data-max-files="8">
-              <p class="hint" id="f-fichiers-hint">Sur mobile, prenez directement une photo ou sélectionnez jusqu\u2019à 8 fichiers (PDF, JPG, PNG — 10 Mo max chacun).</p>
+              <p class="hint" id="f-fichiers-hint">Sélectionnez jusqu\u2019à 8 fichiers (PDF, JPG, PNG, WEBP — 10 Mo max chacun).</p>
               <ul class="file-list" data-file-list aria-live="polite"></ul>
             </div>
             <button type="submit" class="btn btn--primary">${c.icon('upload')} Envoyer de manière sécurisée</button>

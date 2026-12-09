@@ -48,6 +48,12 @@ function action(handler) {
   };
 }
 
+/** Masque les coordonnées sensibles entre clients et agents (réservé aux administrateurs). */
+function redactContactsForStaff(user, r) {
+  if (user.role === 'admin' || !r) return r;
+  return { ...r, contact_phone: '', contact_email: '', contact_whatsapp: 0, agent_phone: null };
+}
+
 router.get('/agent', staff, async (req, res) => {
   const filter = str(req.query.filtre, 20);
   const allItems = await requests.listForStaff(req.user, {});
@@ -55,7 +61,8 @@ router.get('/agent', staff, async (req, res) => {
   const collecteItems = activeItems.filter((r) => r.delivery_mode === 'COLLECTE' || r.needs_home_collection);
   const doneItems = allItems.filter((r) => ['CLOTUREE', 'ANNULEE'].includes(r.status));
   const counts = { active: activeItems.length, collecte: collecteItems.length, terminees: doneItems.length };
-  const items = filter === 'terminees' ? doneItems : filter === 'collecte' ? collecteItems : activeItems;
+  const rawItems = filter === 'terminees' ? doneItems : filter === 'collecte' ? collecteItems : activeItems;
+  const items = rawItems.map((r) => redactContactsForStaff(req.user, r));
   page(req, res, 'Mode Agent Terrain', views.agentDashboard({ user: req.user, items, filter, counts }), { wide: true });
 });
 
@@ -66,11 +73,12 @@ router.get('/admin', staff, async (req, res) => {
     accessibility: str(req.query.accessibility, 1),
   };
   const view = req.query.vue === 'kanban' ? 'kanban' : 'liste';
-  const [items, allStaffItems, agents] = await Promise.all([
+  const [rawItems, allStaffItems, agents] = await Promise.all([
     requests.listForStaff(req.user, filters),
     requests.listForStaff(req.user, {}),
     requests.listAgents(),
   ]);
+  const items = rawItems.map((r) => redactContactsForStaff(req.user, r));
   const counts = {};
   for (const r of allStaffItems) counts[r.status] = (counts[r.status] || 0) + 1;
   page(req, res, 'Back-office', views.dashboard({ user: req.user, items, filters, counts, agents, view }), { wide: true });
@@ -86,7 +94,7 @@ async function getStaffDossier(req, res) {
     requests.listAgents(),
   ]);
   page(req, res, `Dossier ${r.reference} (back-office)`, views.dossier({
-    user: req.user, request: r, mandate, documents, invoice, timeline, agents, csrfToken: req.csrfToken,
+    user: req.user, request: redactContactsForStaff(req.user, r), mandate, documents, invoice, timeline, agents, csrfToken: req.csrfToken,
   }), { wide: true });
 }
 router.get('/admin/dossiers/:ref', staff, loadRequest, getStaffDossier);

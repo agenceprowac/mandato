@@ -151,13 +151,16 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 5.5rem; }
 .site-nav__actions { display: flex; flex-direction: row; flex-wrap: nowrap; gap: .5rem; align-items: center; flex-shrink: 0; margin-left: auto; }
 .site-nav__actions .btn { white-space: nowrap; flex: 0 0 auto; }
 .inline-form { display: inline-flex; align-items: center; margin: 0; }
+.header-logout-btn { color: var(--red-800); }
+.header-logout-btn:hover, .header-logout-btn:focus-visible { background: var(--red-100); color: var(--red-800); }
 @media (max-width: 479px) {
+  .site-header__inner { gap: .3rem; }
   .brand__tagline { display: none; }
-  .brand__img { width: 34px; height: 34px; }
-  .brand__name { font-size: 1.02rem; }
-  .header-mobile-actions { gap: .2rem; }
-  .header-mobile-actions .btn--sm { padding: .26rem .42rem; font-size: .84rem; min-height: 38px; min-width: 38px; }
-  .header-mobile-actions .header-call { padding: .26rem .45rem; }
+  .brand__img { width: 32px; height: 32px; }
+  .brand__name { font-size: .95rem; }
+  .header-mobile-actions { gap: .16rem; }
+  .header-mobile-actions .btn--sm { padding: .22rem .28rem; font-size: .82rem; min-height: 36px; min-width: 32px; }
+  .header-mobile-actions .header-call { padding: .22rem .34rem; }
 }
 @media (min-width: 1180px) {
   .header-mobile-actions { display: none; }

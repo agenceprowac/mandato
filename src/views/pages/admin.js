@@ -39,6 +39,7 @@ function mapUrlFor(r) {
 /* Mode Agent Terrain Mobile (/agent)                                  */
 /* ================================================================== */
 function agentDashboard({ user, items, filter = '', counts = null }) {
+  const isAdmin = user.role === 'admin';
   const filters = [
     { key: '', label: counts ? `Actives (${counts.active})` : 'Actives' },
     { key: 'collecte', label: counts ? `Collectes / terrain (${counts.collecte})` : 'Collectes / terrain' },
@@ -74,7 +75,7 @@ function agentDashboard({ user, items, filter = '', counts = null }) {
             <p class="mission-address">${c.icon('mapPin', { size: 18 })} <span>${address}${r.collection_date ? ` · ${format.date(r.collection_date)} (${domain.COLLECTION_SLOTS[r.collection_slot] || ''})` : ''}</span></p>
             ${r.accessibility_notes ? html`<p class="small callout callout--sage">${r.accessibility_notes}</p>` : ''}
             <div class="mission-actions mission-actions--compact">
-              <a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" title="Appeler ${r.contact_name}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })}<span class="mobile-sr-only"> Appeler</span></a>
+              ${isAdmin && r.contact_phone ? html`<a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" title="Appeler ${r.contact_name}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })}<span class="mobile-sr-only"> Appeler</span></a>` : ''}
               <a class="btn btn--secondary btn--sm" href="${mapUrlFor(r)}" target="_blank" rel="noopener noreferrer" title="Itinéraire vers ${address}" aria-label="Itinéraire vers ${address}">${c.icon('mapPin', { size: 18 })}<span class="mobile-sr-only"> Itinéraire</span></a>
               <a class="btn btn--primary btn--sm mission-actions__main" href="/agent/dossiers/${r.reference}">${c.icon('edit', { size: 18 })}<span>Traiter<span class="mobile-sr-only"> le dossier</span></span></a>
             </div>
@@ -108,7 +109,7 @@ function dashboard({ user, items, filters, counts, agents, view }) {
 
     <form method="get" action="/admin" class="filter-bar" role="search" aria-label="Filtrer les dossiers">
       <input type="hidden" name="vue" value="${view}">
-      ${c.input({ name: 'q', label: 'Recherche', value: filters.q, hint: 'Référence, nom ou e-mail', extra: { type: 'search' } })}
+      ${c.input({ name: 'q', label: 'Recherche', value: filters.q, hint: user.role === 'admin' ? 'Référence, nom ou e-mail' : 'Référence ou nom', extra: { type: 'search' } })}
       ${c.select({ name: 'status', label: 'Statut', value: filters.status, placeholder: 'Tous', options: domain.STATUS_KEYS.map((k) => ({ value: k, label: domain.STATUSES[k].label })) })}
       ${c.select({ name: 'category', label: 'Catégorie', value: filters.category, placeholder: 'Toutes', options: Object.entries(domain.CATEGORIES).map(([value, cat]) => ({ value, label: cat.label })) })}
       ${c.select({ name: 'urgency', label: 'Urgence', value: filters.urgency, placeholder: 'Toutes', options: [{ value: 'EXPRESS', label: 'Express' }, { value: 'STANDARD', label: 'Standard' }] })}
@@ -211,7 +212,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
       ${c.statusBadge(r.status)}
     </div>
     <div class="mission-actions mission-actions--compact">
-      <a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" title="Appeler ${r.contact_name}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })}<span>Appeler<span class="mobile-sr-only"> ${r.contact_name}</span></span></a>
+      ${isAdmin && r.contact_phone ? html`<a class="btn btn--secondary btn--sm" href="tel:${r.contact_phone.replace(/\s/g, '')}" title="Appeler ${r.contact_name}" aria-label="Appeler ${r.contact_name} au ${r.contact_phone}">${c.icon('phone', { size: 18 })}<span>Appeler<span class="mobile-sr-only"> ${r.contact_name}</span></span></a>` : ''}
       <a class="btn btn--secondary btn--sm" href="${mapUrlFor(r)}" target="_blank" rel="noopener noreferrer" title="Itinéraire" aria-label="Itinéraire">${c.icon('mapPin', { size: 18 })}<span>Itinéraire</span></a>
     </div>
   </div></div>
@@ -241,7 +242,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
             ${c.select({ name: 'to_status', label: 'Nouveau statut', placeholder: null, value: r.status, hint: 'Seules les transitions autorisées sont proposées.',
               options: [{ value: r.status, label: `${domain.statusLabel(r.status)} (inchangé — ajouter un commentaire)` },
                 ...transitions.map((t) => ({ value: t, label: `${domain.statusLabel(t)}${!mandateValid && domain.REQUIRES_VALID_MANDATE.includes(t) ? ' — mandat requis' : ''}` }))] })}
-            ${c.textarea({ name: 'public_comment', label: 'Commentaire public (notifié au client)', rows: 3, hint: `Envoyé par e-mail${r.contact_whatsapp ? ', WhatsApp' : ''}${r.prefers_phone_call ? ' + tâche d\u2019appel (le client préfère l\u2019oral)' : ''}. Obligatoire pour « Pièces manquantes ».`, extra: { maxlength: 1000 } })}
+            ${c.textarea({ name: 'public_comment', label: 'Commentaire public (notifié au client)', rows: 3, hint: isAdmin ? `Envoyé par e-mail${r.contact_whatsapp ? ', WhatsApp' : ''}${r.prefers_phone_call ? ' + tâche d\u2019appel (le client préfère l\u2019oral)' : ''}. Obligatoire pour « Pièces manquantes ».` : 'Notifié au client par la plateforme (sans exposer ses coordonnées). Obligatoire pour « Pièces manquantes ».', extra: { maxlength: 1000 } })}
             ${c.textarea({ name: 'internal_note', label: 'Note interne (équipe uniquement)', rows: 2, extra: { maxlength: 1000 } })}
             <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> la mise à jour</span></button>
           </form>`,
@@ -291,7 +292,8 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
             ] })}
             <div class="field">
               <label class="label" for="f-team-files">Fichiers</label>
-              <input class="input input--file" id="f-team-files" name="fichiers" type="file" multiple accept="${espace.FILE_ACCEPT}" required data-file-input data-max-files="8">
+              <input class="input input--file" id="f-team-files" name="fichiers" type="file" multiple accept="${espace.FILE_ACCEPT}" required aria-describedby="f-team-files-hint" data-file-input data-max-files="8">
+              <p class="hint" id="f-team-files-hint">Sélectionnez jusqu\u2019à 8 fichiers (PDF, JPG, PNG, WEBP).</p>
               <ul class="file-list" data-file-list aria-live="polite"></ul>
             </div>
             <button type="submit" class="btn btn--secondary">${c.icon('upload', { size: 20 })} Téléverser (chiffré)</button>
@@ -317,7 +319,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
           title: 'Agent de terrain',
           open: !r.assigned_agent_id,
           body: html`
-          <p>${r.agent_name ? html`Affecté à <strong>${r.agent_name}</strong>${r.agent_phone ? ` (${r.agent_phone})` : ''}` : html`<span class="muted">Non affecté</span>`}</p>
+          <p>${r.agent_name ? html`Affecté à <strong>${r.agent_name}</strong>${isAdmin && r.agent_phone ? ` (${r.agent_phone})` : ''}` : html`<span class="muted">Non affecté</span>`}</p>
           ${isAdmin ? html`<form method="post" action="/admin/dossiers/${r.reference}/affectation" class="form" novalidate>
             ${c.csrfField(csrfToken)}
             ${c.select({ name: 'agent_id', label: 'Affecter à', value: r.assigned_agent_id || '', placeholder: '— Aucun agent —', options: agents.map((a) => ({ value: a.id, label: `${a.full_name} (${domain.ROLES[a.role]})` })) })}
@@ -363,7 +365,7 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
           iconName: 'folder',
           title: 'Informations de la demande',
           open: false,
-          body: espace.requestDetails(r),
+          body: espace.requestDetails(r, { showContact: isAdmin }),
         })}
 
         <!-- Purge sécurisée -->

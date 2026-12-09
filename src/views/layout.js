@@ -6,7 +6,7 @@
 'use strict';
 
 const { html, raw } = require('./html');
-const { icon } = require('./components');
+const { icon, csrfField } = require('./components');
 const config = require('../config');
 const { DEFAULT_SETTINGS } = require('../services/settings');
 
@@ -59,7 +59,11 @@ function accountLinks(user, csrfToken, currentPath, unreadCount = 0) {
     : html`<a class="btn btn--ghost btn--sm" href="/dossiers"${isCurrent(currentPath, '/dossiers') || isCurrent(currentPath, '/mon-espace') ? raw(' aria-current="page"') : ''}>${icon('folder', { size: 20 })} Mes dossiers</a>`;
   return html`${space}
     <a class="btn btn--ghost btn--sm notif-link" href="/notifications"${isCurrent(currentPath, '/notifications') ? raw(' aria-current="page"') : ''} aria-label="Notifications${unreadCount ? ` (${unreadCount} non lue(s))` : ''}">${icon('bell', { size: 20 })} Alertes ${notifPill(unreadCount)}</a>
-    <a class="btn btn--ghost btn--sm" href="/profil"${isCurrent(currentPath, '/profil') ? raw(' aria-current="page"') : ''}>${icon('user', { size: 20 })} Profil</a>`;
+    <a class="btn btn--ghost btn--sm" href="/profil"${isCurrent(currentPath, '/profil') ? raw(' aria-current="page"') : ''}>${icon('user', { size: 20 })} Profil</a>
+    <form method="post" action="/deconnexion" class="inline-form">
+      ${csrfField(csrfToken)}
+      <button type="submit" class="btn btn--ghost btn--sm header-logout-btn" title="Se déconnecter" aria-label="Se déconnecter">${icon('logout', { size: 20 })}<span class="sr-only">Se déconnecter</span></button>
+    </form>`;
 }
 
 /**
@@ -112,6 +116,10 @@ function layout({ title, body, locals = {}, path = '/', description, wide = fals
         ${user ? html`<a class="btn btn--ghost btn--sm header-icon-btn notif-link" href="/notifications" title="Notifications" aria-label="Notifications${unreadNotifications ? ` (${unreadNotifications} non lue(s))` : ''}">${icon('bell', { size: 20 })}${notifPill(unreadNotifications)}</a>` : ''}
         <button type="button" class="btn btn--ghost btn--sm header-icon-btn" data-help-open title="Aide et assistance" aria-label="Aide et assistance">${icon('help', { size: 20 })}<span class="mobile-sr-only"> Aide</span></button>
         <a class="btn btn--secondary btn--sm header-icon-btn header-call" href="tel:${site.contact_phone.replace(/\s/g, '')}" title="Appeler l\u2019assistance" aria-label="Appeler l\u2019assistance au ${site.contact_phone}">${icon('phone', { size: 20 })}<span class="mobile-sr-only"> Appeler</span></a>
+        ${user ? html`<form method="post" action="/deconnexion" class="inline-form">
+          ${csrfField(csrfToken)}
+          <button type="submit" class="btn btn--ghost btn--sm header-icon-btn header-logout-btn" title="Se déconnecter" aria-label="Se déconnecter">${icon('logout', { size: 20 })}<span class="sr-only">Se déconnecter</span></button>
+        </form>` : ''}
       </div>
       <nav id="menu-principal" class="site-nav" aria-label="Navigation principale">
         <ul class="site-nav__list">

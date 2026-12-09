@@ -554,7 +554,7 @@
         if (list) {
           list.textContent = '';
           var waitLi = document.createElement('li');
-          waitLi.textContent = 'Optimisation des photos en cours…';
+          waitLi.textContent = 'Optimisation des fichiers en cours…';
           list.appendChild(waitLi);
         }
         if (form) form.dataset.optimizing = String((Number(form.dataset.optimizing || 0)) + 1);

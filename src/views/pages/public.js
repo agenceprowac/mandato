@@ -65,7 +65,7 @@ function home({ services, activeRequests = [], user, settings }) {
         <p class="lead">Actes d\u2019état civil, dépôts et retraits de dossiers, légalisations : nous agissons à votre place, avec un mandat légal et des pièces chiffrées. Pensé pour les personnes très occupées, en situation de handicap, à mobilité réduite et leurs aidants.</p>
         <div class="hero__actions">
           <a class="btn btn--primary btn--lg" href="/nouvelle-demande">${c.icon('plus')} Nouvelle démarche</a>
-          <a class="btn btn--secondary btn--lg" href="/services">Voir nos services</a>
+          <a class="btn btn--secondary btn--lg hero__btn-services" href="/services">Voir nos services</a>
         </div>
         <ul class="hero__reassurance list-plain">
           <li>${c.icon('check', { size: 20 })} Réponse sous 24 h ouvrées</li>

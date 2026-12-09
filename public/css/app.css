@@ -221,6 +221,11 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 5.5rem; }
 .hero__reassurance { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 .hero__reassurance li { display: inline-flex; align-items: center; gap: .4rem; color: #eef3fa; }
 .hero__reassurance .icon { color: var(--mint-500); }
+@media (max-width: 1179px) {
+  .hero__btn-services,
+  .hero__reassurance { display: none; }
+  .hero__actions { margin-bottom: 0; }
+}
 .hero__card { display: none; }
 .mock-card { background: #fff; color: var(--ink); border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,.25); max-width: 380px; margin-left: auto; }
 .mock-card__ref { font-weight: 700; color: var(--blue-700); margin: 0; }

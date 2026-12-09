@@ -256,6 +256,37 @@ router.post('/admin/utilisateurs/:id', adminOnly, async (req, res) => {
   return res.redirect(303, '/admin/utilisateurs');
 });
 
+router.post('/admin/utilisateurs/:id/supprimer', adminOnly, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  const existing = id ? await one('SELECT id, full_name, role FROM users WHERE id = ?', id) : null;
+  if (!existing) {
+    req.flash('error', 'Utilisateur introuvable.');
+    return res.redirect(303, '/admin/utilisateurs');
+  }
+  if (id === req.user.id) {
+    req.flash('error', 'Vous ne pouvez pas supprimer votre propre compte.');
+    return res.redirect(303, '/admin/utilisateurs');
+  }
+  if (existing.role === 'admin') {
+    const otherAdmin = await one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND is_active = 1 AND id <> ?", id);
+    if (!otherAdmin || Number(otherAdmin.n) === 0) {
+      req.flash('error', 'Impossible de supprimer le dernier administrateur actif.');
+      return res.redirect(303, '/admin/utilisateurs');
+    }
+  }
+  // Nettoyage explicite des références avant suppression définitive du compte
+  await run('DELETE FROM sessions WHERE user_id = ?', id);
+  await run('DELETE FROM notifications WHERE user_id = ?', id);
+  await run('UPDATE requests SET user_id = NULL WHERE user_id = ?', id);
+  await run('UPDATE requests SET assigned_agent_id = NULL WHERE assigned_agent_id = ?', id);
+  await run('UPDATE documents SET uploaded_by = NULL WHERE uploaded_by = ?', id);
+  await run('UPDATE mandates SET reviewed_by = NULL WHERE reviewed_by = ?', id);
+  await run('UPDATE request_timeline SET author_id = NULL WHERE author_id = ?', id);
+  await run('DELETE FROM users WHERE id = ?', id);
+  req.flash('success', `Le compte de « ${existing.full_name} » a été supprimé.`);
+  return res.redirect(303, '/admin/utilisateurs');
+});
+
 /* ---------------- Services souhaités, frais & pièces requises (admin) ---------------- */
 router.get('/admin/services', adminOnly, async (req, res) => {
   const list = await settings.listAllServices();

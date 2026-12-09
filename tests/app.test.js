@@ -663,3 +663,50 @@ test('mobile/web : fichiers sans capture photo, icône de déconnexion et confid
   assert.match(demandePage.text_, /class="site-top-bar"/);
   assert.match(demandePage.text_, /class="lead demande-lead"/);
 });
+
+test('utilisateurs séparés (gérants vs clients), suppression et recherche fusionnée /services', async () => {
+  // 1. Barre de recherche fusionnée sur /services
+  const svcPage = await client().req('/services');
+  assert.strictEqual(svcPage.status, 200);
+  assert.match(svcPage.text_, /search-bar--merged/);
+  assert.match(svcPage.text_, /search-bar__input/);
+  assert.match(svcPage.text_, /search-bar__btn/);
+
+  // 2. Séparation gérants / clients, boutons Modifier / Supprimer / Annuler dans /admin/utilisateurs
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+  const usersPage = await admin.req('/admin/utilisateurs');
+  assert.strictEqual(usersPage.status, 200);
+
+  const gerantsSection = usersPage.text_.match(/id="section-gerants"[\s\S]*?(?=id="section-clients")/);
+  const clientsSection = usersPage.text_.match(/id="section-clients"[\s\S]*$/);
+  assert.ok(gerantsSection && clientsSection);
+  assert.match(gerantsSection[0], /admin@mandato\.demo/);
+  assert.match(gerantsSection[0], /agent@mandato\.demo/);
+  assert.ok(!/awa\.diallo@exemple\.com/.test(gerantsSection[0]));
+  assert.match(clientsSection[0], /awa\.diallo@exemple\.com/);
+  assert.ok(!/agent@mandato\.demo/.test(clientsSection[0]));
+
+  assert.match(usersPage.text_, /data-panel-toggle="create-user-panel"/);
+  assert.match(usersPage.text_, /data-panel-cancel="create-user-panel"/);
+  assert.match(usersPage.text_, /data-panel-toggle="edit-user-/);
+  assert.match(usersPage.text_, /\/supprimer/);
+
+  // 3. Création puis suppression d'un utilisateur (hors soi-même)
+  await admin.postForm('/admin/utilisateurs', {
+    full_name: 'Compte Temporaire',
+    email: 'temp.delete@mandato.demo',
+    phone: '+221 77 999 11 22',
+    role: 'client',
+    password: 'TempPassword2026!',
+    is_active: 'on',
+  }, '/admin/utilisateurs');
+
+  const afterCreate = await admin.req('/admin/utilisateurs');
+  const delMatch = afterCreate.text_.match(/action="\/admin\/utilisateurs\/(\d+)\/supprimer"(?:(?!<\/form>)[\s\S])*?aria-label="Supprimer Compte Temporaire"/);
+  assert.ok(delMatch);
+  await admin.postForm(`/admin/utilisateurs/${delMatch[1]}/supprimer`, {}, '/admin/utilisateurs');
+
+  const afterDelete = await admin.req('/admin/utilisateurs');
+  assert.ok(!/temp\.delete@mandato\.demo/.test(afterDelete.text_));
+});

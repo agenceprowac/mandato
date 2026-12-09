@@ -1106,6 +1106,46 @@
     });
   }
 
+  /* ---------- 10. Panneaux repliables avec bouton Annuler (Utilisateurs) ---------- */
+  function initCollapsiblePanels() {
+    function setPanelState(panelId, isOpen) {
+      var panel = document.getElementById(panelId);
+      if (!panel) return;
+      panel.setAttribute('data-collapsible-panel', isOpen ? 'open' : 'collapsed');
+      $$('[data-panel-toggle="' + panelId + '"]').forEach(function (btn) {
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+    }
+
+    $$('[data-panel-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var panelId = btn.getAttribute('data-panel-toggle');
+        var panel = document.getElementById(panelId);
+        if (!panel) return;
+        var nextOpen = panel.getAttribute('data-collapsible-panel') !== 'open';
+        setPanelState(panelId, nextOpen);
+        if (nextOpen) {
+          var firstInput = panel.querySelector('input:not([type="hidden"]), select, textarea');
+          if (firstInput) firstInput.focus();
+        }
+      });
+    });
+
+    $$('[data-panel-cancel]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var panelId = btn.getAttribute('data-panel-cancel');
+        var panel = document.getElementById(panelId);
+        if (panel) {
+          var form = panel.querySelector('form');
+          if (form) form.reset();
+        }
+        setPanelState(panelId, false);
+        var trigger = $('[data-panel-toggle="' + panelId + '"]');
+        if (trigger) trigger.focus();
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initNetworkAndPwa();
     initMobileNotifications();
@@ -1113,6 +1153,7 @@
     initNav();
     initAccordions();
     initCollapsibleCards();
+    initCollapsiblePanels();
     initServiceFilter();
     initFileInputs();
     initSimpleForms();

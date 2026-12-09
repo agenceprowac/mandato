@@ -401,7 +401,7 @@ const USER_FIELD_LABELS = {
   password: 'Mot de passe',
 };
 
-function userFormFields({ prefix, v = {}, errors = {}, isNew = false, isSelf = false, submitLabel }) {
+function userFormFields({ prefix, v = {}, errors = {}, isNew = false, isSelf = false, submitLabel, cancelPanelId = '' }) {
   return html`
     <div class="grid grid--2">
       ${c.input({ id: `${prefix}-name`, name: 'full_name', label: 'Nom complet', value: v.full_name || '', error: errors.full_name, required: true, extra: { minlength: 2, maxlength: 120 } })}
@@ -419,56 +419,127 @@ function userFormFields({ prefix, v = {}, errors = {}, isNew = false, isSelf = f
         ? html`<div class="field"><p class="label">Statut</p><p><span class="badge badge--success badge--sm">Actif</span> <span class="small muted">(votre session actuelle)</span></p><input type="hidden" name="is_active" value="on"></div>`
         : c.checkbox({ id: `${prefix}-active`, name: 'is_active', label: 'Compte actif', checked: v.is_active === undefined ? true : Boolean(v.is_active) })}
     </div>
-    <button type="submit" class="btn btn--primary">${c.icon('check', { size: 20 })} ${submitLabel}</button>
+    <div class="btn-row">
+      <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} ${submitLabel}</button>
+      ${cancelPanelId ? html`<button type="button" class="btn btn--ghost" data-panel-cancel="${cancelPanelId}">${c.icon('x', { size: 18 })} Annuler</button>` : ''}
+    </div>
   `;
 }
 
+function userListGroup({ titleId, title, subtitle, usersList, emptyMessage, currentUser, csrfToken, editId, editValues, editErrors }) {
+  return html`
+  <section class="users-section" aria-labelledby="${titleId}">
+    <div class="users-section__head">
+      <div>
+        <h2 id="${titleId}" class="h3">${title} <span class="badge badge--neutral badge--sm">${usersList.length}</span></h2>
+        <p class="small muted">${subtitle}</p>
+      </div>
+    </div>
+    ${usersList.length ? html`<ul class="user-list list-plain">
+      ${usersList.map((u) => {
+        const isEditingThis = editId === u.id;
+        const isSelf = u.id === currentUser.id;
+        const v = isEditingThis && editValues ? editValues : u;
+        const errs = isEditingThis ? editErrors : {};
+        const panelId = `edit-user-${u.id}`;
+        return html`<li class="card user-row">
+          <div class="user-row__top">
+            <div class="user-row__info">
+              <div class="user-row__heading">
+                <h3 class="h4 user-row__name">${u.full_name}${isSelf ? html` <span class="small muted">(vous)</span>` : ''}</h3>
+                <span class="badge badge--info badge--sm">${domain.ROLES[u.role]}</span>
+                ${u.is_active ? '' : html`<span class="badge badge--neutral badge--sm">Désactivé</span>`}
+              </div>
+              <ul class="user-row__meta list-plain small muted">
+                <li>${c.icon('mail', { size: 15 })} <span>${u.email}</span></li>
+                <li>${c.icon('phone', { size: 15 })} <span>${u.phone || 'Téléphone non renseigné'}</span></li>
+                <li>${c.icon('folder', { size: 15 })} <span>${u.request_count} dossier(s) · Connexion : ${u.last_login_at ? format.dateTime(u.last_login_at) : '—'}</span></li>
+              </ul>
+            </div>
+            <div class="user-row__actions">
+              <button type="button" class="btn btn--secondary btn--sm user-action-btn" data-panel-toggle="${panelId}" aria-expanded="${isEditingThis ? 'true' : 'false'}" aria-controls="${panelId}" title="Modifier ${u.full_name}" aria-label="Modifier ${u.full_name}">${c.icon('edit', { size: 18 })}<span class="mobile-sr-only"> Modifier</span></button>
+              ${!isSelf ? html`<form method="post" action="/admin/utilisateurs/${u.id}/supprimer" class="inline-form" data-confirm="Supprimer définitivement le compte de ${u.full_name} ? Ses éventuels dossiers resteront conservés sans compte rattaché.">
+                ${c.csrfField(csrfToken)}
+                <button type="submit" class="btn btn--danger-outline btn--sm user-action-btn" title="Supprimer ${u.full_name}" aria-label="Supprimer ${u.full_name}">${c.icon('trash', { size: 18 })}<span class="mobile-sr-only"> Supprimer</span></button>
+              </form>` : ''}
+            </div>
+          </div>
+          <div class="user-row__panel" id="${panelId}" data-collapsible-panel="${isEditingThis ? 'open' : 'collapsed'}">
+            ${Object.keys(errs).length ? c.errorSummary(errs, USER_FIELD_LABELS) : ''}
+            <form method="post" action="/admin/utilisateurs/${u.id}" class="form" novalidate>
+              ${c.csrfField(csrfToken)}
+              ${userFormFields({ prefix: `usr-${u.id}`, v, errors: errs, isNew: false, isSelf, submitLabel: 'Enregistrer', cancelPanelId: panelId })}
+            </form>
+          </div>
+        </li>`;
+      })}
+    </ul>` : html`<div class="card"><p class="muted">${emptyMessage}</p></div>`}
+  </section>`;
+}
+
 function users({ user, list, csrfToken, createValues, createErrors = {}, openCreate = false, editId = null, editValues = null, editErrors = {} }) {
+  // Sépare strictement les gérants/équipe (admin, agent) des clients/aidants
+  const staffUsers = list.filter((u) => u.role === 'admin' || u.role === 'agent');
+  const clientUsers = list.filter((u) => u.role !== 'admin' && u.role !== 'agent');
+  const createPanelId = 'create-user-panel';
+
   return html`
   <div class="page-header page-header--compact"><div class="container container--wide">
     <h1>Utilisateurs & rôles</h1>
     ${adminNav(user, 'users')}
   </div></div>
   <div class="container container--wide section">
-    <section class="card" aria-labelledby="new-user-title">
-      <details class="disclosure"${openCreate ? raw(' open') : ''}>
-        <summary id="new-user-title">${c.icon('plus', { size: 20 })} Ajouter un utilisateur</summary>
-        ${Object.keys(createErrors).length ? c.errorSummary(createErrors, USER_FIELD_LABELS) : ''}
-        <form method="post" action="/admin/utilisateurs" class="form" novalidate data-validate>
-          ${c.csrfField(csrfToken)}
-          ${userFormFields({ prefix: 'new-user', v: createValues || { role: 'agent', is_active: true }, errors: createErrors, isNew: true, submitLabel: 'Créer l\u2019utilisateur' })}
-        </form>
-      </details>
+    <div class="toolbar users-toolbar">
+      <div class="users-quick-links">
+        <a class="chip" href="#section-gerants">Gérants & agents (${staffUsers.length})</a>
+        <a class="chip" href="#section-clients">Clients & aidants (${clientUsers.length})</a>
+      </div>
+      <button type="button" class="btn btn--primary" data-panel-toggle="${createPanelId}" aria-expanded="${openCreate ? 'true' : 'false'}" aria-controls="${createPanelId}">
+        ${c.icon('plus', { size: 18 })} Ajouter un utilisateur
+      </button>
+    </div>
+
+    <section class="card user-create-card" id="${createPanelId}" data-collapsible-panel="${openCreate ? 'open' : 'collapsed'}" aria-labelledby="new-user-title">
+      <div class="card__head">
+        <h2 id="new-user-title" class="h3">${c.icon('user', { size: 20 })} Nouvel utilisateur</h2>
+        <button type="button" class="btn btn--ghost btn--sm" data-panel-cancel="${createPanelId}" aria-label="Annuler l\u2019ajout">${c.icon('x', { size: 18 })} Annuler</button>
+      </div>
+      ${Object.keys(createErrors).length ? c.errorSummary(createErrors, USER_FIELD_LABELS) : ''}
+      <form method="post" action="/admin/utilisateurs" class="form" novalidate data-validate>
+        ${c.csrfField(csrfToken)}
+        ${userFormFields({ prefix: 'new-user', v: createValues || { role: 'agent', is_active: true }, errors: createErrors, isNew: true, submitLabel: 'Créer l\u2019utilisateur', cancelPanelId: createPanelId })}
+      </form>
     </section>
 
-    <ul class="list-plain">
-      ${list.map((u) => {
-        const isEditingThis = editId === u.id;
-        const isSelf = u.id === user.id;
-        const v = isEditingThis && editValues ? editValues : u;
-        const errs = isEditingThis ? editErrors : {};
-        return html`<li class="card">
-          <div class="dossier-card__head">
-            <div>
-              <h2 class="h4">${u.full_name}${isSelf ? ' (vous)' : ''}</h2>
-              <p class="small muted">${u.email}${u.phone ? ` · ${u.phone}` : ''} · ${u.request_count} dossier(s) · Dernière connexion : ${u.last_login_at ? format.dateTime(u.last_login_at) : '—'}</p>
-            </div>
-            <div>
-              <span class="badge badge--info badge--sm">${domain.ROLES[u.role]}</span>
-              ${u.is_active ? '' : html` <span class="badge badge--neutral badge--sm">Désactivé</span>`}
-            </div>
-          </div>
-          <details class="disclosure"${isEditingThis ? raw(' open') : ''}>
-            <summary class="user-edit-summary">${c.icon('edit', { size: 18 })} Modifier<span class="mobile-sr-only"> coordonnées, mot de passe ou rôle</span></summary>
-            ${Object.keys(errs).length ? c.errorSummary(errs, USER_FIELD_LABELS) : ''}
-            <form method="post" action="/admin/utilisateurs/${u.id}" class="form" novalidate>
-              ${c.csrfField(csrfToken)}
-              ${userFormFields({ prefix: `usr-${u.id}`, v, errors: errs, isNew: false, isSelf, submitLabel: 'Enregistrer' })}
-            </form>
-          </details>
-        </li>`;
+    <div id="section-gerants">
+      ${userListGroup({
+        titleId: 'gerants-title',
+        title: 'Gérants & équipe terrain',
+        subtitle: 'Administrateurs et agents terrain ayant accès au back-office et aux missions.',
+        usersList: staffUsers,
+        emptyMessage: 'Aucun administrateur ou agent terrain enregistré.',
+        currentUser: user,
+        csrfToken,
+        editId,
+        editValues,
+        editErrors,
       })}
-    </ul>
+    </div>
+
+    <div id="section-clients">
+      ${userListGroup({
+        titleId: 'clients-title',
+        title: 'Clients & aidants',
+        subtitle: 'Demandeurs et aidants familiaux disposant d\u2019un espace client.',
+        usersList: clientUsers,
+        emptyMessage: 'Aucun client ou aidant enregistré.',
+        currentUser: user,
+        csrfToken,
+        editId,
+        editValues,
+        editErrors,
+      })}
+    </div>
   </div>`;
 }
 

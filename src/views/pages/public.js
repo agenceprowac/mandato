@@ -224,11 +224,11 @@ function services({ services: list, category, q = '', settings }) {
     <p class="lead">Des tarifs clairs, affichés à l\u2019avance. Nous distinguons toujours nos <strong>honoraires</strong> (notre prestation) des <strong>frais administratifs / débours</strong> (timbres, droits officiels, déplacements).</p>
   </div></div>
   <div class="container section">
-    <form method="get" action="/services" class="search-bar" role="search" aria-label="Rechercher un service">
+    <form method="get" action="/services" class="search-bar search-bar--merged" role="search" aria-label="Rechercher un service">
       ${category ? html`<input type="hidden" name="categorie" value="${category}">` : ''}
       <label class="sr-only" for="f-service-search">Rechercher une démarche</label>
-      <input class="input" id="f-service-search" name="q" type="search" value="${q}" placeholder="Rechercher une démarche (ex. naissance, légalisation…)" data-service-search>
-      <button type="submit" class="btn btn--secondary">${c.icon('search', { size: 20 })} Rechercher</button>
+      <input class="input search-bar__input" id="f-service-search" name="q" type="search" value="${q}" placeholder="Rechercher une démarche (ex. naissance, légalisation…)" data-service-search>
+      <button type="submit" class="btn btn--primary search-bar__btn" aria-label="Rechercher" title="Rechercher">${c.icon('search', { size: 20 })}<span class="mobile-sr-only"> Rechercher</span></button>
     </form>
 
     <nav class="filters" aria-label="Filtrer les services par catégorie">

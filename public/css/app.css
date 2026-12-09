@@ -313,6 +313,38 @@ section[id], h2[id], .wizard-panel__header h2 { scroll-margin-top: 5.5rem; }
 .card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; }
 .card__head h2 { margin: 0; }
 .card--danger { border-color: var(--red-800); border-width: 2px; }
+/* Cartes rétractables (agrandissement / rétraction) */
+.cards-controls { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; margin-bottom: .85rem; }
+.cards-controls[hidden] { display: none; }
+.card--collapsible { padding: 0; }
+.card__summary {
+  display: flex; justify-content: space-between; align-items: center; gap: .75rem;
+  width: 100%; min-height: var(--tap); padding: 1rem 1.25rem;
+  cursor: pointer; list-style: none; user-select: none;
+  border-radius: var(--radius); transition: background-color .15s;
+}
+.card__summary::-webkit-details-marker { display: none; }
+.card__summary:hover { background: var(--blue-50); }
+.card__summary:focus-visible { outline: 3px solid var(--blue-700); outline-offset: -3px; }
+.card__summary-title {
+  display: flex; align-items: center; gap: .5rem; margin: 0;
+  color: var(--blue-900); min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere;
+}
+.card__summary-meta { display: inline-flex; align-items: center; gap: .6rem; flex-shrink: 0; }
+.card__chevron {
+  width: 10px; height: 10px; flex-shrink: 0; margin-right: .25rem;
+  border-right: 2.5px solid var(--blue-900); border-bottom: 2.5px solid var(--blue-900);
+  transform: rotate(45deg) translateY(-2px); transition: transform .18s ease;
+}
+.card--collapsible[open] > .card__summary { border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
+.card--collapsible[open] > .card__summary .card__chevron { transform: rotate(-135deg) translateY(-1px); }
+.card__body { padding: 1rem 1.25rem 1.25rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.card__body > :first-child { margin-top: 0; }
+.card__body > :last-child { margin-bottom: 0; }
+@media (min-width: 720px) {
+  .card__summary { padding: 1.2rem 1.75rem; }
+  .card__body { padding: 1.25rem 1.75rem 1.75rem; }
+}
 .callout { border-radius: var(--radius); padding: 1rem 1.25rem; background: var(--blue-50); border-left: 5px solid var(--blue-700); margin: 1.25rem 0; }
 .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
 .callout--sage { background: var(--sage-100); border-left-color: var(--sage-600); }

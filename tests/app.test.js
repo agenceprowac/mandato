@@ -571,3 +571,40 @@ test('mobile UI : en-tête icônes recherche/suivi/aide sans Agent, grille servi
   assert.match(mainMatch[0], /Mon profil/);
   assert.ok(!/Assistance directe/.test(mainMatch[0]));
 });
+
+test('cartes rétractables (agrandir / rétracter) sur les détails de dossier et le profil', async () => {
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+
+  // 1. Page Profil connecté : contrôles globaux + cartes <details data-collapsible-card>
+  const profil = await admin.req('/profil');
+  assert.strictEqual(profil.status, 200);
+  assert.match(profil.text_, /data-cards-controls/);
+  assert.match(profil.text_, /Tout agrandir/);
+  assert.match(profil.text_, /Tout rétracter/);
+  assert.match(profil.text_, /data-collapsible-card/);
+  assert.match(profil.text_, /id="profil-infos"[^>]*open/);
+  assert.match(profil.text_, /id="profil-preferences"/);
+  assert.match(profil.text_, /id="profil-app"/);
+
+  // 2. Détails d'un dossier back-office : cartes rétractables présentes
+  const adminDossier = await admin.req('/admin/dossiers/REQ-2026-M3XR');
+  assert.strictEqual(adminDossier.status, 200);
+  assert.match(adminDossier.text_, /data-cards-controls/);
+  assert.match(adminDossier.text_, /id="admin-statut"[^>]*open/);
+  assert.match(adminDossier.text_, /id="admin-documents"/);
+  assert.match(adminDossier.text_, /id="admin-historique"/);
+
+  // 3. Détails d'un dossier client : cartes rétractables avec ancres préservées
+  const awa = client();
+  await awa.login('awa.diallo@exemple.com');
+  const clientDossier = await awa.req('/dossiers/REQ-2026-K7P4');
+  assert.strictEqual(clientDossier.status, 200);
+  assert.match(clientDossier.text_, /data-cards-controls/);
+  assert.match(clientDossier.text_, /id="mandat"/);
+  assert.match(clientDossier.text_, /id="coffre-fort"/);
+  assert.match(clientDossier.text_, /id="devis"/);
+  assert.match(clientDossier.text_, /id="echanges"/);
+  assert.match(clientDossier.text_, /id="historique"/);
+  assert.match(clientDossier.text_, /id="infos"/);
+});

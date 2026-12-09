@@ -1068,12 +1068,51 @@
     }
   }
 
+  /* ---------- 9. Cartes rétractables (agrandir / rétracter) ---------- */
+  function initCollapsibleCards() {
+    var cards = $$('[data-collapsible-card]');
+    if (!cards.length) return;
+
+    // Affiche la barre de contrôle globale uniquement lorsque JS est actif
+    $$('[data-cards-controls]').forEach(function (bar) { bar.hidden = false; });
+
+    $$('[data-cards-expand]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        cards.forEach(function (card) { card.open = true; });
+      });
+    });
+
+    $$('[data-cards-collapse]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        cards.forEach(function (card) { card.open = false; });
+      });
+    });
+
+    function openTargetCard(hash) {
+      if (!hash || hash.length < 2) return;
+      var target = document.getElementById(hash.slice(1));
+      if (!target) return;
+      var card = target.matches('[data-collapsible-card]') ? target : target.closest('[data-collapsible-card]');
+      if (card) card.open = true;
+    }
+
+    openTargetCard(window.location.hash);
+    window.addEventListener('hashchange', function () { openTargetCard(window.location.hash); });
+
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('a[href^="#"]');
+      if (!link) return;
+      openTargetCard(link.getAttribute('href'));
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initNetworkAndPwa();
     initMobileNotifications();
     initHeaderSearchAndDialogs();
     initNav();
     initAccordions();
+    initCollapsibleCards();
     initServiceFilter();
     initFileInputs();
     initSimpleForms();

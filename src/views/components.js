@@ -228,7 +228,37 @@ function emptyState(text, action = '') {
   return html`<div class="empty">${icon('doc', { size: 40 })}<p>${text}</p>${action}</div>`;
 }
 
+/**
+ * Carte repliable accessible nativement via <details>/<summary>.
+ */
+function cardCollapsible({ id, titleId, title, iconName = '', badge = '', open = true, className = '', body }) {
+  return html`<details class="card card--collapsible ${className}"${id ? attrs({ id }) : ''} tabindex="-1"${open ? raw(' open') : ''} data-collapsible-card>
+    <summary class="card__summary">
+      <h2 class="card__summary-title h3"${titleId ? attrs({ id: titleId }) : ''}>
+        ${iconName ? icon(iconName, { size: 20 }) : ''}
+        <span>${title}</span>
+      </h2>
+      <span class="card__summary-meta">
+        ${badge}
+        <span class="card__chevron" aria-hidden="true"></span>
+      </span>
+    </summary>
+    <div class="card__body">${body}</div>
+  </details>`;
+}
+
+/**
+ * Barre d'actions pour tout agrandir ou tout rétracter sur la page.
+ */
+function cardsControls() {
+  return html`<div class="cards-controls" data-cards-controls hidden>
+    <button type="button" class="btn btn--ghost btn--sm" data-cards-expand>${icon('plus', { size: 16 })} Tout agrandir</button>
+    <button type="button" class="btn btn--ghost btn--sm" data-cards-collapse>${icon('x', { size: 16 })} Tout rétracter</button>
+  </div>`;
+}
+
 module.exports = {
   icon, input, textarea, select, radioCards, checkbox, csrfField, errorSummary, fieldId,
   statusBadge, toneBadge, progress, priceBlock, invoiceTable, emptyState,
+  cardCollapsible, cardsControls,
 };

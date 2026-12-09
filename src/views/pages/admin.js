@@ -223,11 +223,18 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
       ${[r.needs_reduced_mobility && 'mobilité réduite / handicap', r.needs_home_collection && 'collecte à domicile', r.prefers_phone_call && 'préfère être appelé par téléphone'].filter(Boolean).join(', ')}.
       ${r.accessibility_notes || ''}</p></div>` : ''}
 
+    ${c.cardsControls()}
+
     <div class="grid grid--2-1">
       <div>
         <!-- Changement de statut -->
-        <section class="card" aria-labelledby="status-title">
-          <h2 id="status-title" class="h3">Mettre à jour le dossier</h2>
+        ${c.cardCollapsible({
+          id: 'admin-statut',
+          titleId: 'status-title',
+          iconName: 'edit',
+          title: 'Mettre à jour le dossier',
+          open: true,
+          body: html`
           ${!mandateValid && transitions.some((t) => domain.REQUIRES_VALID_MANDATE.includes(t)) ? html`<p class="callout callout--warning small">${c.icon('alert', { size: 18 })} Le mandat doit être validé avant de passer « Prêt pour exécution ».</p>` : ''}
           <form method="post" action="/admin/dossiers/${r.reference}/statut" class="form" novalidate>
             ${c.csrfField(csrfToken)}
@@ -237,12 +244,18 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
             ${c.textarea({ name: 'public_comment', label: 'Commentaire public (notifié au client)', rows: 3, hint: `Envoyé par e-mail${r.contact_whatsapp ? ', WhatsApp' : ''}${r.prefers_phone_call ? ' + tâche d\u2019appel (le client préfère l\u2019oral)' : ''}. Obligatoire pour « Pièces manquantes ».`, extra: { maxlength: 1000 } })}
             ${c.textarea({ name: 'internal_note', label: 'Note interne (équipe uniquement)', rows: 2, extra: { maxlength: 1000 } })}
             <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> la mise à jour</span></button>
-          </form>
-        </section>
+          </form>`,
+        })}
 
         <!-- Mandat -->
-        <section class="card" aria-labelledby="mandate-title">
-          <div class="card__head"><h2 id="mandate-title" class="h3">${c.icon('pen')} Mandat de représentation</h2>${mandate ? c.toneBadge(domain.MANDATE_STATUSES, mandate.status) : ''}</div>
+        ${c.cardCollapsible({
+          id: 'admin-mandat',
+          titleId: 'mandate-title',
+          iconName: 'pen',
+          title: 'Mandat de représentation',
+          badge: mandate ? c.toneBadge(domain.MANDATE_STATUSES, mandate.status) : '',
+          open: Boolean(signedDoc && mandate.status === 'DEPOSE'),
+          body: html`
           <p>Mandant : <strong>${mandate ? mandate.mandator_name : '—'}</strong></p>
           ${signedDoc ? html`<p><a class="btn btn--secondary btn--sm" href="/documents/${signedDoc.id}/telecharger">${c.icon('download', { size: 20 })} Consulter le mandat signé</a></p>` : html`<p class="muted">Aucun mandat signé déposé pour l\u2019instant.</p>`}
           ${mandate && mandate.status === 'REFUSE' ? html`<p class="small">Motif du dernier refus : ${mandate.rejection_reason}</p>` : ''}
@@ -253,12 +266,17 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
               <button type="submit" name="decision" value="VALIDE" class="btn btn--success">${c.icon('check', { size: 20 })} Valider<span class="mobile-sr-only"> le mandat</span></button>
               <button type="submit" name="decision" value="REFUSE" class="btn btn--danger-outline">${c.icon('x', { size: 20 })} Refuser</button>
             </div>
-          </form>` : ''}
-        </section>
+          </form>` : ''}`,
+        })}
 
         <!-- Documents -->
-        <section class="card" aria-labelledby="docs-title">
-          <h2 id="docs-title" class="h3">${c.icon('lock')} Documents du dossier (${documents.length})</h2>
+        ${c.cardCollapsible({
+          id: 'admin-documents',
+          titleId: 'docs-title',
+          iconName: 'lock',
+          title: `Documents du dossier (${documents.length})`,
+          open: false,
+          body: html`
           ${espace.documentRows(documents, 'Aucun document.')}
           ${html`<form method="post" action="/admin/dossiers/${r.reference}/documents" enctype="multipart/form-data" class="form upload-zone" novalidate>
             ${c.csrfField(csrfToken)}
@@ -277,30 +295,45 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
               <ul class="file-list" data-file-list aria-live="polite"></ul>
             </div>
             <button type="submit" class="btn btn--secondary">${c.icon('upload', { size: 20 })} Téléverser (chiffré)</button>
-          </form>`}
-        </section>
+          </form>`}`,
+        })}
 
-        <section class="card" aria-labelledby="timeline-title">
-          <h2 id="timeline-title" class="h3">${c.icon('clock')} Historique complet</h2>
-          ${espace.timelineList(timeline, { staff: true })}
-        </section>
+        ${c.cardCollapsible({
+          id: 'admin-historique',
+          titleId: 'timeline-title',
+          iconName: 'clock',
+          title: `Historique complet (${timeline.length})`,
+          open: false,
+          body: espace.timelineList(timeline, { staff: true }),
+        })}
       </div>
 
       <div>
         <!-- Affectation -->
-        <section class="card" aria-labelledby="assign-title">
-          <h2 id="assign-title" class="h3">${c.icon('user')} Agent de terrain</h2>
+        ${c.cardCollapsible({
+          id: 'admin-affectation',
+          titleId: 'assign-title',
+          iconName: 'user',
+          title: 'Agent de terrain',
+          open: !r.assigned_agent_id,
+          body: html`
           <p>${r.agent_name ? html`Affecté à <strong>${r.agent_name}</strong>${r.agent_phone ? ` (${r.agent_phone})` : ''}` : html`<span class="muted">Non affecté</span>`}</p>
           ${isAdmin ? html`<form method="post" action="/admin/dossiers/${r.reference}/affectation" class="form" novalidate>
             ${c.csrfField(csrfToken)}
             ${c.select({ name: 'agent_id', label: 'Affecter à', value: r.assigned_agent_id || '', placeholder: '— Aucun agent —', options: agents.map((a) => ({ value: a.id, label: `${a.full_name} (${domain.ROLES[a.role]})` })) })}
             <button type="submit" class="btn btn--secondary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> l\u2019affectation</span></button>
-          </form>` : ''}
-        </section>
+          </form>` : ''}`,
+        })}
 
         <!-- Devis -->
-        <section class="card" aria-labelledby="invoice-title">
-          <div class="card__head"><h2 id="invoice-title" class="h3">Devis</h2>${invoice ? c.toneBadge(domain.INVOICE_STATUSES, invoice.status) : ''}</div>
+        ${c.cardCollapsible({
+          id: 'admin-devis',
+          titleId: 'invoice-title',
+          iconName: 'doc',
+          title: 'Devis',
+          badge: invoice ? c.toneBadge(domain.INVOICE_STATUSES, invoice.status) : '',
+          open: Boolean(invoice && invoice.status === 'BROUILLON'),
+          body: html`
           ${invoice ? html`<p class="small muted">N° ${invoice.number}</p>${c.invoiceTable(invoice)}` : html`<p class="muted">Aucun devis.</p>`}
           ${isAdmin ? html`<details class="disclosure"${invoice && invoice.status === 'BROUILLON' ? raw(' open') : ''}>
             <summary>Modifier le devis</summary>
@@ -321,26 +354,35 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
               ${c.textarea({ name: 'notes', label: 'Note visible sur le devis', value: invoice ? invoice.notes : '', rows: 2, extra: { maxlength: 500 } })}
               <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> le devis</span></button>
             </form>
-          </details>` : ''}
-        </section>
+          </details>` : ''}`,
+        })}
 
-        <section class="card" aria-labelledby="req-title">
-          <h2 id="req-title" class="h3">Informations de la demande</h2>
-          ${espace.requestDetails(r)}
-        </section>
+        ${c.cardCollapsible({
+          id: 'admin-demande',
+          titleId: 'req-title',
+          iconName: 'folder',
+          title: 'Informations de la demande',
+          open: false,
+          body: espace.requestDetails(r),
+        })}
 
         <!-- Purge sécurisée -->
-        ${isAdmin ? html`<section class="card card--danger" aria-labelledby="purge-title">
-          <h2 id="purge-title" class="h3">${c.icon('trash')} Purge sécurisée des pièces d\u2019identité</h2>
-          ${r.identity_purged_at ? html`<p>${c.icon('check')} Purge effectuée le ${format.dateTime(r.identity_purged_at)}.</p>`
+        ${isAdmin ? c.cardCollapsible({
+          id: 'admin-purge',
+          titleId: 'purge-title',
+          iconName: 'trash',
+          title: 'Purge sécurisée des pièces d\u2019identité',
+          className: 'card--danger',
+          open: false,
+          body: r.identity_purged_at ? html`<p>${c.icon('check')} Purge effectuée le ${format.dateTime(r.identity_purged_at)}.</p>`
             : !canPurge ? html`<p class="muted">Disponible uniquement une fois le dossier clôturé ou annulé.</p>`
             : html`<p>${identityDocs.length} fichier(s) seront <strong>écrasés puis supprimés définitivement</strong>.${r.purge_scheduled_at ? ` (Purge programmée au plus tard le ${format.date(r.purge_scheduled_at)}.)` : ''} Cette action est irréversible.</p>
               <form method="post" action="/admin/dossiers/${r.reference}/purge" class="form" novalidate data-confirm="Confirmer la destruction définitive des pièces d\u2019identité ?">
                 ${c.csrfField(csrfToken)}
                 ${c.input({ name: 'confirm_reference', label: `Pour confirmer, saisissez la référence ${r.reference}`, required: true, extra: { autocomplete: 'off', spellcheck: 'false' } })}
                 <button type="submit" class="btn btn--danger">${c.icon('trash', { size: 20 })} Purger les pièces d\u2019identité</button>
-              </form>`}
-        </section>` : ''}
+              </form>`,
+        }) : ''}
       </div>
     </div>
   </div>`;

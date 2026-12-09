@@ -188,12 +188,15 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
   </div></div>
 
   <div class="container section">
-    <section class="card" aria-labelledby="avancement-title">
-      <h2 id="avancement-title" class="h3">Avancement</h2>
+    ${c.cardCollapsible({
+      titleId: 'avancement-title',
+      title: 'Avancement',
+      open: true,
+      body: html`
       ${c.progress(r.status, { detailed: true })}
       <p>${domain.STATUSES[r.status].clientHint}</p>
-      ${r.agent_name ? html`<p class="small">${c.icon('user', { size: 18 })} Votre agent : <strong>${r.agent_name}</strong></p>` : ''}
-    </section>
+      ${r.agent_name ? html`<p class="small">${c.icon('user', { size: 18 })} Votre agent : <strong>${r.agent_name}</strong></p>` : ''}`,
+    })}
 
     ${actions.length ? html`<section class="callout callout--warning" aria-labelledby="actions-title">
       <h2 id="actions-title" class="h3">${c.icon('alert')} Ce que nous attendons de vous</h2>
@@ -211,11 +214,19 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
       </ul>
     </nav>
 
+    ${c.cardsControls()}
+
     <div class="grid grid--2-1">
       <div>
         <!-- Mandat -->
-        <section class="card" id="mandat" aria-labelledby="mandat-title" tabindex="-1">
-          <div class="card__head"><h2 id="mandat-title" class="h3">${c.icon('pen')} Mandat de représentation</h2>${mandate ? c.toneBadge(domain.MANDATE_STATUSES, mandate.status) : ''}</div>
+        ${c.cardCollapsible({
+          id: 'mandat',
+          titleId: 'mandat-title',
+          iconName: 'pen',
+          title: 'Mandat de représentation',
+          badge: mandate ? c.toneBadge(domain.MANDATE_STATUSES, mandate.status) : '',
+          open: !mandate || mandate.status !== 'VALIDE',
+          body: html`
           ${mandate && mandate.status === 'REFUSE' ? html`<div class="callout callout--danger" role="note"><p><strong>Motif du refus :</strong> ${mandate.rejection_reason}</p></div>` : ''}
           ${mandate && mandate.status === 'VALIDE' ? html`<p>${c.icon('check')} Votre mandat a été validé le ${format.date(mandate.reviewed_at)}. Nous sommes autorisés à agir en votre nom pour cette démarche.</p>` : html`
           <ol class="mandate-steps">
@@ -238,12 +249,17 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
               </form>` : ''}
               ${mandate && mandate.status === 'DEPOSE' ? html`<p class="small">${c.icon('clock', { size: 18 })} Mandat déposé : notre équipe le vérifie. Vous pouvez le remplacer si besoin.</p>` : ''}
             </li>
-          </ol>`}
-        </section>
+          </ol>`}`,
+        })}
 
         <!-- Coffre-fort -->
-        <section class="card" id="coffre-fort" aria-labelledby="vault-title" tabindex="-1">
-          <h2 id="vault-title" class="h3">${c.icon('lock')} Coffre-fort documentaire</h2>
+        ${c.cardCollapsible({
+          id: 'coffre-fort',
+          titleId: 'vault-title',
+          iconName: 'lock',
+          title: `Coffre-fort documentaire (${documents.length})`,
+          open: r.status === 'PIECES_MANQUANTES' || !closed,
+          body: html`
           <p class="small muted">Tous les fichiers sont chiffrés (AES-256-GCM). Les copies de pièces d\u2019identité sont détruites après la clôture.</p>
           <h3 class="h4">Documents remis par notre équipe</h3>
           ${documentRows(teamDocs, 'Les récépissés et documents finaux apparaîtront ici.')}
@@ -261,29 +277,42 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
               <ul class="file-list" data-file-list aria-live="polite"></ul>
             </div>
             <button type="submit" class="btn btn--primary">${c.icon('upload')} Envoyer de manière sécurisée</button>
-          </form>` : ''}
-        </section>
+          </form>` : ''}`,
+        })}
 
         <!-- Fil d'échanges -->
-        <section class="card" id="echanges" aria-labelledby="echanges-title" tabindex="-1">
-          <h2 id="echanges-title" class="h3">${c.icon('info')} Fil d\u2019échanges & notifications</h2>
-          ${notifications.length ? html`<ul class="notif-list list-plain">
+        ${c.cardCollapsible({
+          id: 'echanges',
+          titleId: 'echanges-title',
+          iconName: 'info',
+          title: `Fil d\u2019échanges & notifications (${notifications.length})`,
+          open: false,
+          body: notifications.length ? html`<ul class="notif-list list-plain">
             ${notifications.map((n) => html`<li><p class="small muted">${format.dateTime(n.created_at)} · ${n.channel}</p><p><strong>${n.subject}</strong></p><p>${n.body}</p></li>`)}
-          </ul>` : html`<p class="muted">Aucune notification envoyée pour ce dossier pour le moment.</p>`}
-        </section>
+          </ul>` : html`<p class="muted">Aucune notification envoyée pour ce dossier pour le moment.</p>`,
+        })}
 
         <!-- Historique -->
-        <section class="card" id="historique" aria-labelledby="history-title" tabindex="-1">
-          <h2 id="history-title" class="h3">${c.icon('clock')} Timeline du dossier</h2>
-          ${timelineList(timeline)}
-        </section>
+        ${c.cardCollapsible({
+          id: 'historique',
+          titleId: 'history-title',
+          iconName: 'clock',
+          title: `Timeline du dossier (${timeline.length})`,
+          open: false,
+          body: timelineList(timeline),
+        })}
       </div>
 
       <div>
         <!-- Devis -->
-        <section class="card" id="devis" aria-labelledby="devis-title" tabindex="-1">
-          <div class="card__head"><h2 id="devis-title" class="h3">Devis</h2>${invoice && invoice.status !== 'BROUILLON' ? c.toneBadge(domain.INVOICE_STATUSES, invoice.status) : ''}</div>
-          ${invoice && invoice.status !== 'BROUILLON' ? html`
+        ${c.cardCollapsible({
+          id: 'devis',
+          titleId: 'devis-title',
+          iconName: 'doc',
+          title: 'Devis',
+          badge: invoice && invoice.status !== 'BROUILLON' ? c.toneBadge(domain.INVOICE_STATUSES, invoice.status) : '',
+          open: Boolean(invoice && invoice.status === 'ENVOYE'),
+          body: invoice && invoice.status !== 'BROUILLON' ? html`
             <p class="small muted">N° ${invoice.number}</p>
             ${c.invoiceTable(invoice)}
             ${invoice.notes ? html`<p class="small">${invoice.notes}</p>` : ''}
@@ -292,13 +321,17 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
               <button type="submit" class="btn btn--success btn--block">${c.icon('check')} J\u2019accepte ce devis</button>
               <p class="small muted">Le règlement s\u2019effectue à la restitution de vos documents.</p>
             </form>` : ''}`
-          : html`<p class="muted">Votre devis est en préparation. Il distinguera nos honoraires des frais administratifs officiels.</p>`}
-        </section>
+          : html`<p class="muted">Votre devis est en préparation. Il distinguera nos honoraires des frais administratifs officiels.</p>`,
+        })}
 
-        <section class="card" id="infos" aria-labelledby="infos-title" tabindex="-1">
-          <h2 id="infos-title" class="h3">Ma demande</h2>
-          ${requestDetails(r)}
-        </section>
+        ${c.cardCollapsible({
+          id: 'infos',
+          titleId: 'infos-title',
+          iconName: 'folder',
+          title: 'Ma demande',
+          open: false,
+          body: requestDetails(r),
+        })}
       </div>
     </div>
   </div>`;
@@ -314,13 +347,17 @@ function profil({ user, csrfToken, unreadCount = 0 }) {
     <p class="lead">${user ? `Connecté en tant que ${user.full_name} (${domain.ROLES[user.role]}).` : 'Gérez votre compte et vos préférences d\u2019accessibilité.'}</p>
   </div></div>
   <div class="container section">
+    ${c.cardsControls()}
     <div class="grid grid--2">
       <div>
-        ${user ? html`<section class="card" aria-labelledby="profile-info-title">
-          <div class="card__head">
-            <h2 id="profile-info-title" class="h3">${c.icon('user')} Mon profil</h2>
-            <span class="badge badge--info">${domain.ROLES[user.role]}</span>
-          </div>
+        ${user ? html`${c.cardCollapsible({
+          id: 'profil-infos',
+          titleId: 'profile-info-title',
+          iconName: 'user',
+          title: 'Mon profil',
+          badge: html`<span class="badge badge--info">${domain.ROLES[user.role]}</span>`,
+          open: true,
+          body: html`
           <dl class="details-list">
             <div><dt>Nom complet</dt><dd>${user.full_name}</dd></div>
             <div><dt>E-mail</dt><dd>${user.email}</dd></div>
@@ -332,11 +369,16 @@ function profil({ user, csrfToken, unreadCount = 0 }) {
           </div>` : ''}
           <div class="actions section-sm">
             <a class="btn btn--secondary" href="/notifications">${c.icon('bell', { size: 20 })} Centre de notifications mobiles${unreadCount ? ` (${unreadCount})` : ''}</a>
-          </div>
-        </section>
+          </div>`,
+        })}
 
-        <section class="card" aria-labelledby="prefs-title">
-          <h2 id="prefs-title" class="h3">${c.icon('access')} Préférences & accessibilité</h2>
+        ${c.cardCollapsible({
+          id: 'profil-preferences',
+          titleId: 'prefs-title',
+          iconName: 'access',
+          title: 'Préférences & accessibilité',
+          open: false,
+          body: html`
           <p class="small muted">Ces options pré-remplissent vos prochaines demandes et guident nos agents.</p>
           <form method="post" action="/profil/preferences" class="form" novalidate data-validate>
             ${c.csrfField(csrfToken)}
@@ -355,8 +397,8 @@ function profil({ user, csrfToken, unreadCount = 0 }) {
               ${c.textarea({ name: 'default_accessibility_notes', label: 'Précisions habituelles', value: user.default_accessibility_notes || '', rows: 2, extra: { maxlength: 500 } })}
             </fieldset>
             <button type="submit" class="btn btn--primary">Enregistrer mes préférences</button>
-          </form>
-        </section>
+          </form>`,
+        })}
 
         <div class="card">
           <form method="post" action="/deconnexion">
@@ -364,26 +406,37 @@ function profil({ user, csrfToken, unreadCount = 0 }) {
             <button type="submit" class="btn btn--danger-outline btn--block">Se déconnecter</button>
           </form>
         </div>`
-        : html`<section class="card" aria-labelledby="auth-card-title">
-          <h2 id="auth-card-title" class="h3">${c.icon('user')} Mon compte</h2>
+        : c.cardCollapsible({
+          id: 'profil-compte',
+          titleId: 'auth-card-title',
+          iconName: 'user',
+          title: 'Mon compte',
+          open: true,
+          body: html`
           <p>Connectez-vous pour suivre vos démarches, accéder à votre coffre-fort chiffré et enregistrer vos préférences d\u2019accessibilité.</p>
           <div class="actions">
             <a class="btn btn--primary" href="/connexion?retour=/profil">Se connecter</a>
             <a class="btn btn--secondary" href="/inscription">Créer mon espace</a>
-          </div>
-        </section>`}
+          </div>`,
+        })}
       </div>
 
       <div>
-        <section class="card" aria-labelledby="pwa-card-title" data-pwa-card>
-          <h2 id="pwa-card-title" class="h3">${c.icon('download')} Application mobile & fichiers locaux</h2>
+        ${c.cardCollapsible({
+          id: 'profil-app',
+          titleId: 'pwa-card-title',
+          iconName: 'download',
+          title: 'Application mobile & fichiers locaux',
+          open: false,
+          body: html`<div data-pwa-card>
           <p class="small">Installez Mandato sur votre téléphone ou supprimez à tout moment tous les fichiers hors-ligne et données stockées sur cet appareil.</p>
           <div class="actions">
             <button type="button" class="btn btn--primary btn--sm" data-install-trigger hidden>${c.icon('download', { size: 18 })} Installer l\u2019application</button>
             <button type="button" class="btn btn--danger-outline btn--sm" data-reset-pwa>${c.icon('trash', { size: 18 })} Supprimer fichiers & réinitialiser l\u2019app</button>
           </div>
           <p class="small muted" role="status" aria-live="polite" data-pwa-reset-status></p>
-        </section>
+          </div>`,
+        })}
       </div>
     </div>
   </div>`;

@@ -17,9 +17,6 @@ function login({ values = {}, error, retour, csrfToken }) {
         <input type="hidden" name="retour" value="${retour || ''}">
         ${c.input({ name: 'email', label: 'Adresse e-mail', type: 'email', value: values.email, required: true, autocomplete: 'username' })}
         ${c.input({ name: 'password', label: 'Mot de passe', type: 'password', required: true, autocomplete: 'current-password' })}
-        <div class="field">
-          <button type="button" class="btn btn--link btn--sm" data-toggle-password="f-password" aria-pressed="false" hidden>Afficher le mot de passe</button>
-        </div>
         <button type="submit" class="btn btn--primary btn--block">Se connecter</button>
       </form>
       <p class="center">Pas encore de compte ? <a href="/inscription">Créer mon espace client</a></p>

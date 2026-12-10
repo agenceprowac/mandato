@@ -726,3 +726,85 @@ test('palette 60/30/10 (#F8F9FA, #0F2A4A, #D49A2A) appliquée dans CSS, gabarit 
   assert.strictEqual(manifest.theme_color, '#0F2A4A');
   assert.strictEqual(manifest.background_color, '#F8F9FA');
 });
+
+test('afficher/masquer présent sur tous les champs mot de passe', async () => {
+  const guest = client();
+  const [login, reg, demande] = await Promise.all([
+    guest.req('/connexion'),
+    guest.req('/inscription'),
+    guest.req('/nouvelle-demande'),
+  ]);
+  assert.match(login.text_, /data-toggle-password="f-password"/);
+  assert.match(reg.text_, /data-toggle-password="f-password"/);
+  assert.match(reg.text_, /data-toggle-password="f-password_confirm"/);
+  assert.match(demande.text_, /data-toggle-password="f-password"/);
+  assert.match(demande.text_, /data-toggle-password="f-password_confirm"/);
+
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+  const usersPage = await admin.req('/admin/utilisateurs');
+  assert.match(usersPage.text_, /data-toggle-password="new-user-pwd"/);
+  assert.match(usersPage.text_, /data-toggle-password="usr-\d+-pwd"/);
+});
+
+test('cycle proforma après validation du mandat et facture acquittée après paiement', async () => {
+  const c = client();
+  await c.login('awa.diallo@exemple.com');
+  const page = await c.req('/demande');
+
+  const fd = new FormData();
+  fd.set('_csrf', c.csrfOf(page.text_));
+  fd.set('beneficiary_type', 'SELF');
+  fd.set('service_id', '1');
+  fd.set('target_administration', 'Mairie');
+  fd.set('urgency', 'STANDARD');
+  fd.set('description', 'Extrait pour test cycle proforma et facture.');
+  fd.set('delivery_mode', 'UPLOAD');
+  fd.set('piece_identite', new Blob([createPdf([{ text: 'CNI test' }])], { type: 'application/pdf' }), 'cni.pdf');
+  fd.set('contact_name', 'Awa Diallo');
+  fd.set('contact_phone', '+221 77 412 33 21');
+  fd.set('contact_email', 'awa.diallo@exemple.com');
+  fd.set('consent', 'on');
+
+  const res = await c.req('/nouvelle-demande', { method: 'POST', body: fd });
+  assert.strictEqual(res.status, 303, res.text_.slice(0, 300));
+  const confirm = await c.req('/demande/confirmation');
+  const ref = (confirm.text_.match(/REQ-\d{4}-[A-Z0-9]{4,6}/) || [])[0];
+  assert.ok(ref);
+
+  // Tant que le devis est BROUILLON, le PDF client est indisponible (404)
+  assert.strictEqual((await c.req(`/dossiers/${ref}/devis/pdf`)).status, 404);
+
+  // Dépôt du mandat signé par la cliente
+  const dos = await c.req(`/dossiers/${ref}`);
+  const mfd = new FormData();
+  mfd.set('_csrf', c.csrfOf(dos.text_));
+  mfd.set('mandat', new Blob([createPdf([{ text: 'Mandat signé' }])], { type: 'application/pdf' }), 'mandat.pdf');
+  await c.req(`/dossiers/${ref}/mandat`, { method: 'POST', body: mfd });
+
+  // Validation du mandat par l'admin -> envoi automatique du devis / proforma
+  const admin = client();
+  await admin.login('admin@mandato.demo');
+  await admin.postForm(`/admin/dossiers/${ref}/mandat`, { decision: 'VALIDE' }, `/admin/dossiers/${ref}`);
+
+  const afterVal = await c.req(`/dossiers/${ref}`);
+  assert.match(afterVal.text_, /Devis \/ Proforma envoyé/);
+  assert.match(afterVal.text_, /Votre devis \/ proforma est disponible/);
+
+  const proformaPdf = await c.req(`/dossiers/${ref}/devis/pdf`);
+  assert.strictEqual(proformaPdf.status, 200);
+  assert.strictEqual(proformaPdf.headers.get('content-type'), 'application/pdf');
+  assert.match(proformaPdf.text_, /PROFORMA/);
+
+  // Paiement enregistré par l'admin -> envoi automatique de la facture acquittée
+  await admin.postForm(`/admin/dossiers/${ref}/devis/payer`, {}, `/admin/dossiers/${ref}`);
+
+  const afterPay = await c.req(`/dossiers/${ref}`);
+  assert.match(afterPay.text_, /Payé — Facture envoyée/);
+  assert.match(afterPay.text_, /Facture acquittée/);
+  assert.match(afterPay.text_, /Votre facture acquittée est disponible/);
+
+  const facturePdf = await c.req(`/dossiers/${ref}/devis/pdf`);
+  assert.strictEqual(facturePdf.status, 200);
+  assert.match(facturePdf.text_, /FACTURE ACQUITT/);
+});

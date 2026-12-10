@@ -792,7 +792,17 @@
         var show = input.type === 'password';
         input.type = show ? 'text' : 'password';
         btn.setAttribute('aria-pressed', String(show));
-        btn.textContent = show ? 'Masquer le mot de passe' : 'Afficher le mot de passe';
+        var label = show ? 'Masquer le mot de passe' : 'Afficher le mot de passe';
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        var iconShow = btn.querySelector('[data-pwd-icon-show]');
+        var iconHide = btn.querySelector('[data-pwd-icon-hide]');
+        if (iconShow && iconHide) {
+          iconShow.hidden = show;
+          iconHide.hidden = !show;
+        } else {
+          btn.textContent = label;
+        }
       });
     });
     // Nettoyage du brouillon après confirmation de demande

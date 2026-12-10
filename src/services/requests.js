@@ -329,19 +329,61 @@ async function reviewMandate(request, actor, { decision, reason }) {
   if (!mandate || !mandate.signed_document_id) throw new BusinessError('Aucun mandat signé n\u2019a été déposé.');
   if (!['VALIDE', 'REFUSE'].includes(decision)) throw new BusinessError('Décision invalide.');
   if (decision === 'REFUSE' && !reason) throw new BusinessError('Indiquez le motif du refus pour aider le client à corriger.');
+  let sentProforma = null;
+
   await transaction(async () => {
+    const ts = now();
     await run('UPDATE mandates SET status = ?, reviewed_by = ?, reviewed_at = ?, rejection_reason = ?, updated_at = ? WHERE id = ?',
-      decision, actor.id, now(), decision === 'REFUSE' ? reason : null, now(), mandate.id);
+      decision, actor.id, ts, decision === 'REFUSE' ? reason : null, ts, mandate.id);
     await run('INSERT INTO request_timeline (request_id, author_id, from_status, to_status, public_comment) VALUES (?, ?, ?, ?, ?)',
       request.id, actor.id, request.status, request.status,
       decision === 'VALIDE' ? 'Votre mandat de représentation est validé.' : `Votre mandat doit être redéposé : ${reason}`);
+
+    // Envoie automatiquement le devis / proforma au client dès la validation du mandat
+    if (decision === 'VALIDE') {
+      let inv = await getInvoice(request.id);
+      if (!inv) {
+        const service = await getService(request.service_id);
+        const fee = service ? service.fee_amount : 0;
+        const express = service && request.urgency === 'EXPRESS' ? service.express_fee_amount : 0;
+        const travel = service && (request.delivery_mode === 'COLLECTE' || service.category === 'ACCOMPAGNEMENT') ? (service.travel_fee_amount || 0) : 0;
+        const lines = service && service.admin_fees_amount ? [{ label: 'Frais administratifs estimés (timbres / droits)', amount: service.admin_fees_amount }] : [];
+        const disbTotal = service ? service.admin_fees_amount : 0;
+        const total = fee + express + travel + disbTotal;
+        const invNum = await generateInvoiceNumber();
+        await run(
+          `INSERT INTO invoices (request_id, number, fee_amount, express_fee_amount, travel_fee_amount, disbursements, disbursements_total, total_amount, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ENVOYE', ?, ?)`,
+          request.id, invNum, fee, express, travel, JSON.stringify(lines), disbTotal, total, ts, ts,
+        );
+        inv = { number: invNum, total_amount: total, status: 'ENVOYE' };
+        sentProforma = inv;
+      } else if (inv.status === 'BROUILLON') {
+        await run("UPDATE invoices SET status = 'ENVOYE', updated_at = ? WHERE id = ?", ts, inv.id);
+        sentProforma = inv;
+      }
+      if (sentProforma) {
+        await run('INSERT INTO request_timeline (request_id, author_id, from_status, to_status, public_comment) VALUES (?, ?, ?, ?, ?)',
+          request.id, actor.id, request.status, request.status,
+          `Devis / proforma n° ${sentProforma.number} (${sentProforma.total_amount} FCFA) envoyé suite à la validation du mandat.`);
+      }
+    }
   });
+
   await notifier.notifyClient(request, decision === 'VALIDE' ? 'Mandat validé' : 'Mandat à redéposer',
     decision === 'VALIDE' ? 'Votre mandat de représentation est validé.' : `Motif : ${reason}`);
+
+  if (sentProforma) {
+    await notifier.notifyClient(
+      request,
+      'Votre devis / proforma est disponible',
+      `Suite à la validation de votre mandat, votre devis / proforma n° ${sentProforma.number} d\u2019un montant total de ${sentProforma.total_amount} FCFA est disponible dans votre espace client.`,
+    );
+  }
 }
 
 /* ------------------------------------------------------------------ */
-/* Devis (honoraires + débours)                                        */
+/* Devis / Proforma & Facture (honoraires + débours)                   */
 /* ------------------------------------------------------------------ */
 async function saveInvoice(request, actor, { feeAmount, expressFeeAmount, travelFeeAmount = 0, lines, status, notes }) {
   if (!domain.INVOICE_STATUSES[status]) throw new BusinessError('Statut de devis invalide.');
@@ -349,23 +391,63 @@ async function saveInvoice(request, actor, { feeAmount, expressFeeAmount, travel
   const total = feeAmount + expressFeeAmount + travelFeeAmount + disbursementsTotal;
   const existing = await getInvoice(request.id);
   const ts = now();
+  let invNum = existing ? existing.number : null;
+
   await transaction(async () => {
     if (existing) {
       await run(`UPDATE invoices SET fee_amount = ?, express_fee_amount = ?, travel_fee_amount = ?, disbursements = ?, disbursements_total = ?, total_amount = ?,
              status = ?, notes = ?, paid_at = CASE WHEN ? = 'PAYE' AND paid_at IS NULL THEN ? ELSE paid_at END, updated_at = ? WHERE id = ?`,
         feeAmount, expressFeeAmount, travelFeeAmount, JSON.stringify(lines), disbursementsTotal, total, status, notes || null, status, ts, ts, existing.id);
     } else {
-      const invNum = await generateInvoiceNumber();
-      await run(`INSERT INTO invoices (request_id, number, fee_amount, express_fee_amount, travel_fee_amount, disbursements, disbursements_total, total_amount, status, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        request.id, invNum, feeAmount, expressFeeAmount, travelFeeAmount, JSON.stringify(lines), disbursementsTotal, total, status, notes || null);
+      invNum = await generateInvoiceNumber();
+      await run(`INSERT INTO invoices (request_id, number, fee_amount, express_fee_amount, travel_fee_amount, disbursements, disbursements_total, total_amount, status, paid_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        request.id, invNum, feeAmount, expressFeeAmount, travelFeeAmount, JSON.stringify(lines), disbursementsTotal, total, status, status === 'PAYE' ? ts : null, ts, ts);
     }
     await run('INSERT INTO request_timeline (request_id, author_id, from_status, to_status, internal_note) VALUES (?, ?, ?, ?, ?)',
-      request.id, actor.id, request.status, request.status, `Devis mis à jour : total ${total} FCFA (${status}).`);
+      request.id, actor.id, request.status, request.status, `Devis / facture mis à jour : total ${total} FCFA (${status}).`);
+
+    if (status === 'PAYE' && (!existing || existing.status !== 'PAYE')) {
+      await run('INSERT INTO request_timeline (request_id, author_id, from_status, to_status, public_comment) VALUES (?, ?, ?, ?, ?)',
+        request.id, actor.id, request.status, request.status,
+        `Paiement enregistré (${total} FCFA) : votre facture acquittée n° ${invNum} est disponible.`);
+    }
   });
+
   if (status === 'ENVOYE' && (!existing || existing.status !== 'ENVOYE')) {
-    await notifier.notifyClient(request, 'Votre devis est disponible', 'Consultez et acceptez votre devis depuis votre espace client.');
+    await notifier.notifyClient(
+      request,
+      'Votre devis / proforma est disponible',
+      `Consultez et acceptez votre devis / proforma n° ${invNum} (${total} FCFA) depuis votre espace client.`,
+    );
   }
+  if (status === 'PAYE' && (!existing || existing.status !== 'PAYE')) {
+    await notifier.notifyClient(
+      request,
+      'Votre facture acquittée est disponible',
+      `Votre paiement de ${total} FCFA a bien été enregistré. Téléchargez votre facture n° ${invNum} depuis votre espace client.`,
+    );
+  }
+}
+
+/** Raccourci admin pour enregistrer le paiement et envoyer la facture au client. */
+async function markInvoicePaid(request, actor) {
+  const existing = await getInvoice(request.id);
+  if (!existing || existing.status === 'ANNULE') {
+    throw new BusinessError('Aucun devis ou proforma actif à encaisser.');
+  }
+  if (existing.status === 'PAYE') {
+    throw new BusinessError('Cette facture est déjà marquée comme payée.');
+  }
+  await saveInvoice(request, actor, {
+    feeAmount: existing.fee_amount,
+    expressFeeAmount: existing.express_fee_amount,
+    travelFeeAmount: existing.travel_fee_amount || 0,
+    lines: existing.disbursementLines || [],
+    status: 'PAYE',
+    notes: existing.notes || '',
+  });
+  return existing.number;
 }
 
 async function acceptInvoice(request, user) {
@@ -416,5 +498,5 @@ async function claimRequest(user, reference, phone) {
 module.exports = {
   BusinessError, getByReference, canAccess, listForUser, listForStaff, getDocuments, getMandate, getInvoice, getTimeline,
   getService, listServices, listAgents, createRequest, changeStatus, assignAgent, clientUpload, teamUpload,
-  depositMandate, reviewMandate, saveInvoice, acceptInvoice, purgeIdentityDocuments, claimRequest,
+  depositMandate, reviewMandate, saveInvoice, markInvoicePaid, acceptInvoice, purgeIdentityDocuments, claimRequest,
 };

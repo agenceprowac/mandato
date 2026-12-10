@@ -48,6 +48,8 @@ const ICON_PATHS = {
   fileSearch: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="M13.5 16.5L16 19"/>',
   heart: '<path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>',
   logout: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><path d="M1 1l22 22"/>',
 };
 
 function icon(name, { size = 24, className = 'icon' } = {}) {
@@ -74,10 +76,21 @@ function errorHtml(id, error) {
 
 function input({ id: customId, name, label, value = '', error, hint, type = 'text', required = false, autocomplete, extra = {}, className = '' }) {
   const id = customId || fieldId(name);
+  const inputEl = html`<input class="input${type === 'password' ? ' input--password' : ''}" id="${id}" name="${name}" type="${type}" value="${value ?? ''}"${attrs({ required, autocomplete, 'aria-describedby': describedBy(id, hint), 'aria-invalid': error ? 'true' : null, ...extra })}>`;
+  // Ajoute automatiquement le bouton afficher/masquer sur tout champ mot de passe
+  const control = type === 'password'
+    ? html`<div class="input-password-wrap">
+      ${inputEl}
+      <button type="button" class="input-password-toggle" data-toggle-password="${id}" aria-pressed="false" aria-label="Afficher le mot de passe" title="Afficher le mot de passe" hidden>
+        <span data-pwd-icon-show>${icon('eye', { size: 20 })}</span>
+        <span data-pwd-icon-hide hidden>${icon('eyeOff', { size: 20 })}</span>
+      </button>
+    </div>`
+    : inputEl;
   return html`<div class="field ${className} ${error ? 'field--error' : ''}" data-field="${name}">
     ${labelHtml(id, label, required)}
     ${errorHtml(id, error)}
-    <input class="input" id="${id}" name="${name}" type="${type}" value="${value ?? ''}"${attrs({ required, autocomplete, 'aria-describedby': describedBy(id, hint), 'aria-invalid': error ? 'true' : null, ...extra })}>
+    ${control}
     ${hintHtml(id, hint)}
   </div>`;
 }

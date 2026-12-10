@@ -11,6 +11,7 @@ const requests = require('../services/requests');
 const notifier = require('../services/notifier');
 const domain = require('../lib/domain');
 const { buildMandatePdf } = require('../lib/mandate');
+const { buildInvoicePdf } = require('../lib/invoicePdf');
 const { readDecrypted } = require('../lib/storage');
 const { str, bool, isPhone } = require('../lib/validation');
 const { requireAuth, requireRole } = require('../middleware/security');
@@ -143,6 +144,25 @@ async function postAcceptInvoice(req, res) {
 }
 router.post('/dossiers/:ref/devis/accepter', clientOnly, loadOwnRequest, postAcceptInvoice);
 router.post('/mon-espace/dossiers/:ref/devis/accepter', clientOnly, loadOwnRequest, postAcceptInvoice);
+
+/** Téléchargement du devis / proforma ou de la facture acquittée en PDF. */
+async function getInvoicePdf(req, res) {
+  const invoice = await requests.getInvoice(req.request.id);
+  if (!invoice || invoice.status === 'BROUILLON') {
+    return res.status(404).send(require('../views/layout').layout({
+      title: 'Document indisponible', locals: res.locals, path: req.path,
+      body: require('../views/pages/public').errorPage({ status: 404, message: 'Ce devis / proforma ou cette facture n\u2019est pas encore disponible.' }),
+    }));
+  }
+  const pdf = buildInvoicePdf({ request: req.request, invoice, settings: res.locals.settings });
+  const prefix = invoice.status === 'PAYE' ? 'facture' : 'proforma';
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${prefix}-${invoice.number}.pdf"`);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.send(pdf);
+}
+router.get('/dossiers/:ref/devis/pdf', clientOnly, loadOwnRequest, getInvoicePdf);
+router.get('/mon-espace/dossiers/:ref/devis/pdf', clientOnly, loadOwnRequest, getInvoicePdf);
 
 /* ------------------------------------------------------------------ */
 /* Onglet 4 — Profil & Aide                                            */

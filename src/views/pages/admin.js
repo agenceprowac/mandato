@@ -327,18 +327,25 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
           </form>` : ''}`,
         })}
 
-        <!-- Devis -->
+        <!-- Devis / Proforma & Facture -->
         ${c.cardCollapsible({
           id: 'admin-devis',
           titleId: 'invoice-title',
           iconName: 'doc',
-          title: 'Devis',
+          title: invoice && invoice.status === 'PAYE' ? 'Facture' : 'Devis / Proforma',
           badge: invoice ? c.toneBadge(domain.INVOICE_STATUSES, invoice.status) : '',
           open: Boolean(invoice && invoice.status === 'BROUILLON'),
           body: html`
-          ${invoice ? html`<p class="small muted">N° ${invoice.number}</p>${c.invoiceTable(invoice)}` : html`<p class="muted">Aucun devis.</p>`}
-          ${isAdmin ? html`<details class="disclosure"${invoice && invoice.status === 'BROUILLON' ? raw(' open') : ''}>
-            <summary>Modifier le devis</summary>
+          ${invoice ? html`<p class="small muted">N° ${invoice.number}</p>${c.invoiceTable(invoice)}
+            <div class="actions section-sm">
+              <a class="btn btn--secondary btn--sm" href="/admin/dossiers/${r.reference}/devis/pdf">${c.icon('download', { size: 18 })} Télécharger ${invoice.status === 'PAYE' ? 'la facture (PDF)' : 'le devis / proforma (PDF)'}</a>
+              ${isAdmin && ['ENVOYE', 'ACCEPTE'].includes(invoice.status) ? html`<form method="post" action="/admin/dossiers/${r.reference}/devis/payer" class="inline-form">
+                ${c.csrfField(csrfToken)}
+                <button type="submit" class="btn btn--success btn--sm">${c.icon('check', { size: 18 })} Enregistrer le paiement & envoyer la facture</button>
+              </form>` : ''}
+            </div>` : html`<p class="muted">Aucun devis.</p>`}
+          ${isAdmin ? html`<details class="disclosure section-sm"${invoice && invoice.status === 'BROUILLON' ? raw(' open') : ''}>
+            <summary>Modifier le devis / proforma ou la facture</summary>
             <form method="post" action="/admin/dossiers/${r.reference}/devis" class="form" novalidate>
               ${c.csrfField(csrfToken)}
               <fieldset class="fieldset"><legend class="label">Honoraires & déplacements</legend>
@@ -352,8 +359,8 @@ function dossier({ user, request: r, mandate, documents, invoice, timeline, agen
                 <p class="hint">Refacturés à l\u2019identique, sur justificatif. Laissez vides les lignes inutiles.</p>
                 ${disbursementRows(invoice ? invoice.disbursementLines : [])}
               </fieldset>
-              ${c.select({ name: 'status', label: 'Statut du devis', value: invoice ? invoice.status : 'BROUILLON', placeholder: null, options: Object.entries(domain.INVOICE_STATUSES).map(([value, s]) => ({ value, label: s.label })) })}
-              ${c.textarea({ name: 'notes', label: 'Note visible sur le devis', value: invoice ? invoice.notes : '', rows: 2, extra: { maxlength: 500 } })}
+              ${c.select({ name: 'status', label: 'Statut (devis / proforma / facture)', value: invoice ? invoice.status : 'BROUILLON', placeholder: null, options: Object.entries(domain.INVOICE_STATUSES).map(([value, s]) => ({ value, label: s.label })) })}
+              ${c.textarea({ name: 'notes', label: 'Note visible sur le document', value: invoice ? invoice.notes : '', rows: 2, extra: { maxlength: 500 } })}
               <button type="submit" class="btn btn--primary">${c.icon('check', { size: 18 })} Enregistrer<span class="mobile-sr-only"> le devis</span></button>
             </form>
           </details>` : ''}`,

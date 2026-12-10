@@ -485,6 +485,17 @@ legend.label { padding: 0; margin-bottom: .5rem; font-size: 1.0625rem; }
 }
 .input:hover { border-color: var(--blue-900); }
 .input:focus-visible { border-color: var(--blue-900); }
+/* Champ mot de passe avec bouton œil afficher/masquer */
+.input-password-wrap { position: relative; display: flex; align-items: center; width: 100%; max-width: 100%; }
+.input--password { padding-right: 3.1rem; }
+.input-password-toggle {
+  position: absolute; right: .2rem; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--blue-900); cursor: pointer;
+}
+.input-password-toggle:hover { background: var(--blue-50); }
+.input-password-toggle[hidden] { display: none; }
 textarea.input { min-height: 96px; resize: vertical; }
 .input--sm { min-height: var(--tap); width: auto; display: inline-block; }
 .input--file { padding: .5rem; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

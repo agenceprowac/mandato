@@ -17,6 +17,7 @@ const { requireRole } = require('../middleware/security');
 const { parseUpload } = require('../middleware/upload');
 const { layout } = require('../views/layout');
 const { errorPage } = require('../views/pages/public');
+const { buildInvoicePdf } = require('../lib/invoicePdf');
 
 const router = express.Router();
 const staff = requireRole('agent', 'admin');
@@ -150,8 +151,29 @@ router.post('/admin/dossiers/:ref/devis', adminOnly, loadRequest, action(async (
     lines.push({ label: l, amount: a });
   });
   await requests.saveInvoice(req.request, req.user, { feeAmount: fee, expressFeeAmount: express, travelFeeAmount: travel, lines, status: str(req.body.status, 20), notes: str(req.body.notes, 500) });
-  return 'Devis enregistré.';
+  return 'Devis / proforma ou facture enregistré.';
 }));
+
+router.post('/admin/dossiers/:ref/devis/payer', adminOnly, loadRequest, action(async (req) => {
+  const num = await requests.markInvoicePaid(req.request, req.user);
+  return `Paiement enregistré : la facture n° ${num} a été envoyée au client.`;
+}));
+
+router.get('/admin/dossiers/:ref/devis/pdf', staff, loadRequest, async (req, res) => {
+  const invoice = await requests.getInvoice(req.request.id);
+  if (!invoice) {
+    return res.status(404).send(layout({
+      title: 'Document introuvable', locals: res.locals, path: req.path,
+      body: errorPage({ status: 404, message: 'Aucun devis ou facture sur ce dossier.' }),
+    }));
+  }
+  const pdf = buildInvoicePdf({ request: req.request, invoice, settings: res.locals.settings });
+  const prefix = invoice.status === 'PAYE' ? 'facture' : 'proforma';
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${prefix}-${invoice.number}.pdf"`);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.send(pdf);
+});
 
 router.post('/admin/dossiers/:ref/purge', adminOnly, loadRequest, action(async (req) => {
   if (str(req.body.confirm_reference, 20).toUpperCase() !== req.request.reference) {

@@ -19,7 +19,7 @@ function pendingActions(request, mandate, invoice) {
   if (mandate && ['A_SIGNER', 'REFUSE'].includes(mandate.status) && !terminal) {
     actions.push({ text: mandate.status === 'REFUSE' ? 'Redéposer votre mandat signé' : 'Signer et déposer votre mandat', href: '#mandat' });
   }
-  if (invoice && invoice.status === 'ENVOYE' && !terminal) actions.push({ text: 'Consulter et accepter votre devis', href: '#devis' });
+  if (invoice && invoice.status === 'ENVOYE' && !terminal) actions.push({ text: 'Consulter et accepter votre devis / proforma', href: '#devis' });
   return actions;
 }
 
@@ -307,24 +307,28 @@ function dossier({ request: r, mandate, documents, invoice, timeline, notificati
       </div>
 
       <div>
-        <!-- Devis -->
+        <!-- Devis / Proforma & Facture -->
         ${c.cardCollapsible({
           id: 'devis',
           titleId: 'devis-title',
           iconName: 'doc',
-          title: 'Devis',
+          title: invoice && invoice.status === 'PAYE' ? 'Facture acquittée' : 'Devis / Proforma',
           badge: invoice && invoice.status !== 'BROUILLON' ? c.toneBadge(domain.INVOICE_STATUSES, invoice.status) : '',
-          open: Boolean(invoice && invoice.status === 'ENVOYE'),
+          open: Boolean(invoice && (invoice.status === 'ENVOYE' || invoice.status === 'PAYE')),
           body: invoice && invoice.status !== 'BROUILLON' ? html`
             <p class="small muted">N° ${invoice.number}</p>
             ${c.invoiceTable(invoice)}
             ${invoice.notes ? html`<p class="small">${invoice.notes}</p>` : ''}
+            <p class="actions">
+              <a class="btn btn--secondary btn--sm" href="/dossiers/${r.reference}/devis/pdf">${c.icon('download', { size: 18 })} Télécharger ${invoice.status === 'PAYE' ? 'la facture (PDF)' : 'le devis / proforma (PDF)'}</a>
+            </p>
+            ${invoice.status === 'PAYE' ? html`<p class="small callout callout--sage">${c.icon('check', { size: 18 })} Paiement enregistré${invoice.paid_at ? ` le ${format.date(invoice.paid_at)}` : ''} : votre facture acquittée est disponible ci-dessus.</p>` : ''}
             ${invoice.status === 'ENVOYE' && !closed ? html`<form method="post" action="/dossiers/${r.reference}/devis/accepter">
               ${c.csrfField(csrfToken)}
-              <button type="submit" class="btn btn--success btn--block">${c.icon('check')} J\u2019accepte ce devis</button>
-              <p class="small muted">Le règlement s\u2019effectue à la restitution de vos documents.</p>
+              <button type="submit" class="btn btn--success btn--block">${c.icon('check')} J\u2019accepte ce devis / proforma</button>
+              <p class="small muted">Votre facture acquittée vous sera envoyée dès l\u2019enregistrement du paiement.</p>
             </form>` : ''}`
-          : html`<p class="muted">Votre devis est en préparation. Il distinguera nos honoraires des frais administratifs officiels.</p>`,
+          : html`<p class="muted">Votre devis / proforma est en préparation : il vous sera automatiquement envoyé après la validation de votre mandat de représentation.</p>`,
         })}
 
         ${c.cardCollapsible({

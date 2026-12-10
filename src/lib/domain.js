@@ -98,9 +98,9 @@ const MANDATE_STATUSES = {
 
 const INVOICE_STATUSES = {
   BROUILLON: { label: 'Brouillon (non visible du client)', tone: 'neutral' },
-  ENVOYE: { label: 'Devis envoyé', tone: 'info' },
-  ACCEPTE: { label: 'Devis accepté', tone: 'success' },
-  PAYE: { label: 'Payé', tone: 'success' },
+  ENVOYE: { label: 'Devis / Proforma envoyé', tone: 'info' },
+  ACCEPTE: { label: 'Devis / Proforma accepté', tone: 'success' },
+  PAYE: { label: 'Payé — Facture envoyée', tone: 'success' },
   ANNULE: { label: 'Annulé', tone: 'danger' },
 };
 
